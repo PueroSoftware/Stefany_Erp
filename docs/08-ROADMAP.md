@@ -1,0 +1,228 @@
+# Roadmap & Backlog Técnico — ERP TiendaSoap
+
+> **Versión:** 0.8.0 | **Fecha:** 2026-12-01  
+> **Fuente:** `Seguimiento_StefanyERP.xlsx` (hoja "Pendientes") + Auditoría seguridad  
+> **Formato:** P-XX (funcional/contrato), S-XX (seguridad), J-XX (JWT), I-XX (infra)
+
+---
+
+## 1. Resumen por Prioridad
+
+| Prioridad | Cuenta | Descripción |
+|-----------|--------|-------------|
+| **CRÍTICA** | 6 | Rompe funcionalidad o permite escalada de privilegios |
+| **ALTA** | 8 | Rompe contrato API / expone datos / falta control |
+| **MEDIA** | 10 | Mejora necesaria de robustez y buenas prácticas |
+| **BAJA** | 7 | Optimización, limpieza, documentación |
+
+---
+
+## 2. Backlog Detallado
+
+### 🔴 CRÍTICA (6) — Bloquean producción
+
+| ID | Área | Tipo | Descripción | Evidencia | Estado |
+|----|------|------|-------------|-----------|--------|
+| **P-01** | Backend | Bug contrato | **Login no devuelve `usuario`** — `TokenObtainPairView` estándar devuelve `{access, refresh}`. Frontend hace `data.usuario.tipo` → `undefined`. | `core/auth_urls.py` + `ContextoAuth.tsx` | 🟡 **Frontend mitigado** (normalizador + `fetchMe()` fallback) |
+| **P-02** | Backend | Bug contrato | **Register devuelve claves distintas** — Backend: `{message, token, usuario}`. Frontend espera `{access, refresh, usuario}` → `setTokens(undefined, undefined)`. | `core/views.py:RegisterView` + `auth.ts` | 🟡 **Frontend mitigado** (`normalizarSesion` tolerante) |
+| **P-03** | Frontend | Bug contrato | **Refresh guarda `undefined`** — `api.ts:32` usa `data.refresh` (no existe). Backend `ROTATE_REFRESH_TOKENS=False`. | `servicio/api.ts:32` + `settings.py` | ✅ **Corregido** (instancia `refresco` + `if (data.refresh)`) |
+| **P-04** | Frontend | Bug paginación | **Catalogo asigna respuesta paginada a FlatList** — `Catalogo.tsx:21` hace `setItems(data)` pero DRF devuelve `{count, results:[]}`. | `pantallas/Catalogo.tsx:21-22` | 🔴 Abierto (Sprint 1) |
+| **S-01** | Backend | Seguridad | **Escalada via `PUT /api/auth/me/`** — `UsuarioSerializer` incluye `tipo, estado, activo`. Cliente puede `{"tipo":"fabril"}`. | `core/views.py:MeView.put` + `serializers.py` | 🔴 Abierto |
+| **S-02** | Backend | Seguridad | **Auto-registro como `fabril`** — `RegisterSerializer.fields` incluye `'tipo'`. Cualquiera se registra admin. | `core/serializers.py:RegisterSerializer` | 🟡 **Frontend preparado** (`tipo?` opcional en `RegisterPayload`) |
+
+---
+
+### 🟠 ALTA (8) — Rompen contrato / exponen datos
+
+| ID | Área | Tipo | Descripción | Evidencia | Estado |
+|----|----------|------|-------------|-----------|--------|
+| **P-05** | Frontend | Config | **`BASE_URL` hardcodeada `10.0.2.2`** — Solo emulador Android. Web/iOS fallan. Variable `EXPO_PUBLIC_API_URL` ignorada. | `servicio/api.ts:4` | ✅ **Corregido** (`Platform.select` + `EXPO_PUBLIC_API_URL`) |
+| **P-06** | Backend | Contrato | **Login custom necesario** — Crear `CustomTokenObtainPairSerializer` que añada `usuario` (y valide cuenta activa). | `core/views.py` / `serializers.py` | 🔴 Abierto |
+| **P-07** | Frontend | Funcionalidad | **Carrito real con Zustand** — Hoy `items = []` hardcodeado. Persistencia + acciones add/remove/update. | `pantallas/Carrito.tsx` | 🔴 Abierto (Sprint 1) |
+| **P-08** | Frontend | Funcionalidad | **Checkout crea pedido + carrito** — `POST /ventas/pedidos/` y `/ventas/carritos/`. Recalculo precios en servidor. | `pantallas/Checkout.tsx` | 🔴 Abierto (Sprint 1) |
+| **P-09** | Frontend | Funcionalidad | **Confirmacion e Historial placeholders** — Mostrar nº pedido real / listar `/pedidos/?usuario=X`. | `Confirmacion.tsx`, `Historial.tsx` | 🔴 Abierto (Sprint 1) |
+| **P-10** | Frontend | Arquitectura | **React Query + Zustand sin usar** — Instalados, 0 imports. No hay cache ni loading/error states uniformes. | `package.json` | 🔴 Abierto (Sprint 1) |
+| **S-03** | Backend | Seguridad | **`FormulaProductoViewSet` sin permisos** — Hereda `IsAuthenticatedOrReadOnly`. Cliente puede CRUD fórmulas. | `produccion/views.py:44` | 🔴 Abierto |
+| **S-04** | Backend | Seguridad | **Usuarios bloqueados loguean** — `estado`/`activo` no validados en `TokenObtainPairView`. | `core/models.py` + login serializer | 🔴 Abierto |
+| **S-05** | Backend | Seguridad | **Sin throttling en auth** — `REST_FRAMEWORK` sin `DEFAULT_THROTTLE_CLASSES`. Fuerza bruta libre. | `config/settings.py` | 🔴 Abierto |
+
+---
+
+### 🟡 MEDIA (10) — Robustez y buenas prácticas
+
+| ID | Área | Tipo | Descripción | Evidencia | Estado |
+|----|------|------|-------------|-----------|--------|
+| **P-11** | Backend | Validación | **`RegistrarCompraView` sin serializer** — `data['id_proveedor']` / `data['detalles']` directo → `KeyError=500` en vez de `400`. | `compras/views.py:38-48` | 🟡 Parcial |
+| **P-12** | Backend | Dinero | **Total compra con `float()`** — `float(detalle.subtotal)` → errores redondeo. Usar `Decimal`. | `compras/views.py:57,75` | 🟡 Parcial |
+| **P-13** | Backend | Concurrencia | **Descuento stock sin `select_for_update`** — Race condition sobrevenda. `ventas/views.py:42-55, 88-102`. | `grep select_for_update` → 0 | 🟡 Parcial |
+| **P-14** | Backend | Contrato | **`RegisterSerializer` sin validadores password** — `AUTH_PASSWORD_VALIDATORS` no aplicados. Claves débiles permitidas. | `core/serializers.py` | 🟡 Parcial |
+| **P-15** | Frontend | UI | **Componentes compartidos sin usar** — `Header, Card, Button, Input, Chips` creados pero 0 imports. Estilos repetidos. | `componentes/index.tsx` | 🟡 Parcial |
+| **P-16** | Backend | Funcionalidad BD | **Pendientes BD según README** — wishlist, reseñas, cupones, promociones, notificaciones, `sp_registrar_compra`, triggers ecommerce. | `database/Erp_TiendaSoap.sql` | 🟡 Parcial |
+| **P-17** | Infra | CI/CD | **Pipeline GitLab solo SAST** — No ejecuta tests Django (10 tests). | `.gitlab-ci.yml` | 🟡 Parcial |
+| **S-06** | Auth | Seguridad | **Logout solo local** — No blacklist server-side. Refresh robado válido 7 días. `token_blacklist` no instalado. | `auth.ts:logout` + `settings.py` | 🟡 Parcial |
+| **S-07** | Frontend | Seguridad | **Tokens en `AsyncStorage`** — Web = `localStorage` (XSS). Nativo = sin cifrar. Usar `expo-secure-store`. | `servicio/api.ts` | 🟡 Parcial |
+| **S-08** | Docs | Seguridad | **Credenciales en `.md` versionados** — `datos_sql.md:12` (`admin123`), `MemoriaEngram.md:74` (`DB_PASSWORD=admin123`). **Rotar YA + purge git**. | `git log --all --oneline -- datos_sql.md` | 🔴 Abierto |
+
+---
+
+### 🟢 BAJA (7) — Optimización y limpieza
+
+| ID | Área | Tipo | Descripción | Evidencia | Estado |
+|----|------|------|-------------|-----------|--------|
+| **P-18** | Infra | Repos | **Repos GitHub/GitLab públicos** — Pasar a Private en settings web. | GitHub/GitLab settings | 🟢 Bajo |
+| **P-19** | Frontend | Assets | **`banner.svg` 6.5 MB** — Optimizar / convertir a WebP. | `src/assets/Etiquetas/Banner.svg` | 🟢 Bajo |
+| **P-20** | Docs | Documentación | **`README.md` y `Readme.md` duplicados** — Unificar + `.env.example`. | `ls *.md` | 🟢 Bajo |
+| **P-21** | Backend | Seeds | **Falta cargar datos maestros en prod** — aromas/colores/presentaciones existen en migración `0004_seed_catalogos.py`. | `produccion/migrations/0004_seed_catalogos.py` | 🟢 Parcial |
+| **S-09** | Backend | Seguridad | **`SECRET_KEY` con fallback** — `os.getenv("SECRET_KEY", "clave-desarrollo...")`. En prod debe fallar si falta. | `config/settings.py:27` | 🟢 Bajo |
+| **S-10** | Backend | Seguridad | **`CORS_ALLOW_ALL_ORIGINS=True` si DEBUG** — Riesgo si `DEBUG=True` en prod. | `config/settings.py:138-142` | 🟢 Bajo |
+| **S-11** | Backend | Seguridad | **Cabeceras seguridad ausentes** — `SECURE_SSL_REDIRECT`, HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, cookies seguras. | `config/settings.py` | 🟢 Bajo |
+| **S-12** | Infra | Seguridad | **`.env` con secretos reales en raíz** — `gitignored` pero riesgo subida accidental. `DEBUG=True`, keys R2 reales. | `.env` (raíz) | 🟢 Bajo |
+| **S-13** | Backend | Seguridad | **`ALLOWED_HOSTS` incluye `10.0.2.2`** — Emulador Android, no prod. | `config/settings.py:32` | 🟢 Bajo |
+| **S-14** | Backend | Seguridad | **PII en `/api/usuarios/`** — `correo, telefono, direccion` expuestos a fabril sin límite extra. | `core/serializers.py` + `UsuarioViewSet` | 🟢 Bajo |
+| **S-15** | Backend | Seguridad | **`IsOwnerOrFabril` encadenamiento inseguro** — `obj.id_pedido.id_usuario_id` sin `try/except` → 500 si FK rota. | `core/permissions.py:40-53` | 🟢 Bajo |
+
+---
+
+## 3. JWT / Auth (J-XX)
+
+| ID | Ítem | Estado | Hallazgo | Solución |
+|----|------|--------|----------|----------|
+| **J-01** | Emisión login | 🟡 Parcial | `TokenObtainPairView` estándar sin `usuario` | `CustomTokenObtainPairSerializer` |
+| **J-02** | Registro | 🟡 Parcial | `{message, token, usuario}` vs `{access, refresh, usuario}` | Devolver trio estándar |
+| **J-03** | Refresh | 🟡 **Frontend mitigado** | Sin rotación (`ROTATE_REFRESH_TOKENS=False`), frontend guarda `undefined` | Activar rotación + blacklist (backend) + fix frontend ✅ |
+| **J-04** | `USER_ID_FIELD` | ✅ Listo | `id_usuario` configurado | Mantener |
+| **J-05** | Vida tokens | ✅ Listo | Access 1h, Refresh 7d | Considerar access 15min + rotación |
+| **J-06** | Endpoint `/me` | 🔴 Abierto | PUT permite `tipo/estado/activo` (S-01) | `PerfilSerializer` restringido |
+| **J-07** | Revocación/logout | 🔴 Abierto | Sin blacklist, solo local | `token_blacklist` + endpoint logout |
+| **J-08** | Validación cuenta activa | 🔴 Abierto | No verifica `estado/activo` en login | Validar en serializer login |
+| **J-09** | Rate limiting auth | 🔴 Abierto | Sin throttling (S-05) | `ScopedRateThrottle` |
+| **J-10** | Almacenamiento token | 🟡 Parcial | `AsyncStorage` (no cifrado) | `expo-secure-store` nativo (Sprint 2) |
+| **J-11** | Interceptores | ✅ **Corregido 2026-12-01** | Bearer + retry 401 con refresh | Instancia `refresco` separada + `if (data.refresh)` |
+| **J-12** | CORS credenciales | 🟡 Parcial | Depende `DEBUG=True` | Lista explícita en prod |
+
+---
+
+## 4. Endpoints — Mapa Frontend ↔ Backend
+
+| Frontend llama a | Backend real | ¿Coincide? | Observación |
+|------------------|--------------|------------|-------------|
+| `POST /auth/login/` | `POST /api/auth/login/` | ✅ ruta | 🟡 **Frontend mitigado** (fallback `fetchMe()`) |
+| `POST /auth/register/` | `POST /api/auth/register/` | ✅ ruta | 🟡 **Frontend mitigado** (`normalizarSesion`) |
+| `POST /auth/token/refresh/` | `POST /api/auth/token/refresh/` | ✅ | ✅ **Corregido frontend** (instancia `refresco` + `if (data.refresh)`) |
+| `GET/PUT /auth/me/` | `GET/PUT /api/auth/me/` | ✅ | ❌ PUT demasiado permisivo (S-01) |
+| `GET /storage/imagenes/` | `GET /api/storage/imagenes/` | ✅ ruta | ❌ paginada vs array (P-04) |
+| `GET /ventas/pedidos/` | `GET /api/ventas/pedidos/` | ✅ | OK (aislado por dueño) |
+| `POST /ventas/pedidos/` | `POST /api/ventas/pedidos/` | ✅ | Pendiente implementar (P-08) |
+| `POST /ventas/carritos/` | `POST /api/ventas/carritos/` | ✅ | Pendiente implementar (P-07) |
+| `POST /sp/registrar-compra/` | `POST /api/compras/sp/registrar-compra/` | ✅ | Falta validación (P-11) |
+| (no usado) | `POST /api/payments/intents` | 🆕 | C# Payment Service (ADR-0003) |
+| (no usado) | `POST /internal/pedidos/{id}/pagar` | 🆕 | Callback C# → Django (HMAC) |
+
+---
+
+## 5. Plan de Sprints (Sugerido)
+
+### Sprint 0 — **Fundamentos Críticos** (1-2 días) — *Bloquean todo*
+| Tarea | IDs | Responsable | Estado |
+|-------|-----|-------------|--------|
+| Rotar credenciales filtradas + `git filter-repo` purge | S-08 | DevOps | 🔴 Pendiente |
+| `CustomTokenObtainPairSerializer` + `PerfilSerializer` + `RegisterSerializer` sin `tipo` | P-01, P-02, P-06, S-01, S-02 | Backend | 🔴 Pendiente |
+| `ROTATE_REFRESH_TOKENS=True` + `BLACKLIST_AFTER_ROTATION=True` + `token_blacklist` | P-03, J-03, S-06 | Backend | 🟡 Frontend listo (mitigado) |
+| `FormulaProductoViewSet` + `IsFabril` | S-03 | Backend | 🔴 Pendiente |
+| Login valida `activo` + `estado='activo'` | S-04, J-08 | Backend | 🔴 Pendiente |
+| Throttling `auth` 10/min, `register` 5/min, `refresh` 20/min | S-05, J-09 | Backend | 🔴 Pendiente |
+| `SECRET_KEY` sin fallback | S-09 | Backend | 🔴 Pendiente |
+| `CORS_ALLOW_ALL_ORIGINS=False` siempre | S-10 | Backend | 🔴 Pendiente |
+| **Frontend Bloque 1: Fundamentos** (api.ts, auth.ts, ContextoAuth, app.json, .env) | P-03, P-05, J-03, S-02 (parcial) | Frontend | ✅ **Completado 2026-12-01** |
+
+### Sprint 1 — **Contratos API + Carrito/Checkout** (3-5 días)
+| Tarea | IDs | Responsable | Estado |
+|-------|-----|-------------|--------|
+| `BASE_URL` desde `EXPO_PUBLIC_API_URL` + detección plataforma | P-05 | Frontend | ✅ **Completado 2026-12-01** |
+| Catalogo usa `data.results` + render `<Image uri={url_publica}>` | P-04 | Frontend | 🔴 Pendiente |
+| Carrito real con Zustand (persist) + actions add/remove/update/clear | P-07 | Frontend | 🔴 Pendiente |
+| Checkout: crear `Pedido` + `Carrito` en Django (recalcula precios) | P-08 | Frontend + Backend | 🔴 Pendiente |
+| Confirmacion muestra nº pedido + Historial lista `/pedidos/` | P-09 | Frontend | 🔴 Pendiente |
+| `RegistrarCompraView` con serializer + `Decimal` | P-11, P-12 | Backend | 🔴 Pendiente |
+| `select_for_update()` en descuento stock (pedido + venta) | P-13 | Backend | 🔴 Pendiente |
+| `RegisterSerializer` validadores password | P-14 | Backend | 🔴 Pendiente |
+| React Query para cache (queries + mutations) | P-10 | Frontend | 🔴 Pendiente |
+
+### Sprint 2 — **Seguridad + Calidad** (2-3 días)
+| Tarea | IDs | Responsable |
+|-------|-----|-------------|
+| Cabeceras seguridad: `SECURE_SSL_REDIRECT`, HSTS, `X_FRAME_OPTIONS=DENY`, cookies seguras, CSP | S-11 | Backend |
+| `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS` desde env | S-10, S-13 | Backend/DevOps |
+| `IsOwnerOrFabril` defensivo (`try/except`) | S-15 | Backend |
+| `expo-secure-store` en nativo + abstracción storage | S-07 | Frontend |
+| Logout endpoint + blacklist refresh | J-07, S-06 | Backend + Frontend |
+| Componentes compartidos: migrar pantallas a `Header, Card, Button, Input, Chips` | P-15 | Frontend |
+| `.env.example` (backend) + `.env.example.frontend` | P-20 | Docs |
+| Unificar `README.md` / `Readme.md` | P-20 | Docs |
+
+### Sprint 3 — **Pasarela de Pagos (C#)** (1-2 semanas)
+| Tarea | IDs | Responsable |
+|-------|-----|-------------|
+| Repo `stefany-payments-csharp` / `dotnet new webapi -n Payments.Api` | ADR-0003 | Backend (C#) |
+| EF Core + Npgsql → Neon (schema `payments`) | ADR-0003 | Backend (C#) |
+| `PaymentIntentController` + `MercadoPagoClient` (sandbox) | 07-PAYMENTS.md | Backend (C#) |
+| Webhook `/api/webhooks/mercadopago/` HMAC + idempotencia | 07-PAYMENTS.md | Backend (C#) |
+| Endpoint interno `POST /internal/pedidos/{id}/pagar` (HMAC) | 07-PAYMENTS.md | Backend (Django) |
+| Migración Django: campos `provider, provider_payment_id, idempotency_key, payload_webhook, fecha_confirmacion` en `Pago` | 07-PAYMENTS.md | Backend (Django) |
+| `PaymentService.crear_intent(pedido)` en Django | 07-PAYMENTS.md | Backend (Django) |
+| Deploy C# en Render Free (Docker) + variables | 04-DEPLOYMENT.md | DevOps |
+| Frontend: `servicio/pagos.ts` + `CheckoutScreen` redirección | 07-PAYMENTS.md | Frontend |
+| Tests integración + E2E sandbox | 06-TESTING.md | QA |
+
+### Sprint 4 — **Infra + Deploy + Docs** (1 semana)
+| Tarea | IDs | Responsable |
+|-------|-----|-------------|
+| Backend deploy Render (Docker + Gunicorn + Whitenoise) | 04-DEPLOYMENT.md | DevOps |
+| Neon PostgreSQL (Free) + `DATABASE_URL` pooled | 04-DEPLOYMENT.md | DevOps |
+| Frontend deploy Vercel (static export) | 04-DEPLOYMENT.md | DevOps |
+| GitHub Actions CI (backend test + frontend lint/typecheck/build + Playwright) | P-17 | DevOps |
+| `drf-spectacular` → `/api/schema/` + `/api/docs/` | 03-API.md | Backend |
+| `pg_dump` semanal → R2 (GitHub Action) | 04-DEPLOYMENT.md | DevOps |
+| Documentación completa: `03-API.md`, `01-ARCHITECTURE.md`, `02-DATA-MODEL.md` | Docs | Tech Writer |
+| Runbook incidentes + alertas (Sentry, Render) | 05-SECURITY.md | DevOps |
+
+---
+
+## 6. Métricas de Éxito (Definition of Done)
+
+| Métrica | Objetivo |
+|---------|----------|
+| **Tests backend** | 10/10 pasando + ≥ 80% cobertura nuevos endpoints |
+| **Tests frontend** | 0 errores TypeScript + ≥ 70% cobertura componentes |
+| **E2E crítico** | Login → Catálogo → Carrito → Checkout → Confirmación (100% Playwright) |
+| **Seguridad** | 0 hallazgos CRÍTICOS/ALTOS abiertos (S-01..S-05 cerrados) |
+| **Contratos API** | 0 mismatches frontend ↔ backend (P-01..P-04, P-08 cerrados) |
+| **Despliegue** | Backend Render 200 OK, Frontend Vercel 200 OK, Health check `/api/health/` OK |
+| **Documentación** | `docs/` completa, `CHANGELOG.md` actualizado, ADRs registrados |
+
+---
+
+## 7. Referencias Cruzadas
+
+| Documento | Contenido |
+|-----------|-----------|
+| [01-ARCHITECTURE.md](01-ARCHITECTURE.md) | Arquitectura completa, apps, flujos |
+| [02-DATA-MODEL.md](02-DATA-MODEL.md) | ERD, diccionario 24 tablas, ENUMs |
+| [03-API.md](03-API.md) | Endpoints, contratos, ejemplos (pendiente OpenAPI) |
+| [04-DEPLOYMENT.md](04-DEPLOYMENT.md) | Render + Neon + Vercel + Docker + CI/CD |
+| [05-SECURITY.md](05-SECURITY.md) | 15 hallazgos S-01..S-15 con OWASP y remediación |
+| [06-TESTING.md](06-TESTING.md) | Pirámide, pytest, RTL, Playwright, Detox, CI |
+| [07-PAYMENTS.md](07-PAYMENTS.md) | Diseño pasarela Django ↔ C#, MercadoPago, idempotencia |
+| [adr/0001](adr/0001-navegacion-propia.md) | Navegación propia vs React Navigation |
+| [adr/0002](adr/0002-django-vs-express.md) | Stack Django vs Express |
+| [adr/0003](adr/0003-pasarela-csharp.md) | Microservicio C# para pagos |
+| `Seguimiento_StefanyERP.xlsx` | Auditoría original (hojas: Resumen, Estado, Pendientes, Seguridad, Auth_JWT, Endpoints) |
+
+---
+
+## 8. Changelog del Roadmap
+
+| Fecha | Cambio |
+|-------|--------|
+| 2026-12-01 | Creado desde `Seguimiento_StefanyERP.xlsx` + auditoría 2026-10-19 + revisión landing 2026-11-28 |
+| 2026-12-01 (tarde) | Actualizado tras **Bloque 1 Frontend**: P-03 ✅, P-05 ✅, J-11 ✅, J-03 mitigado, P-01/P-02 mitigados en frontend, S-02 preparado |

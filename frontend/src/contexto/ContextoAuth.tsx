@@ -1,6 +1,14 @@
+// src/contexto/ContextoAuth.tsx
+// =====================================================================
+// CONTEXTO DE AUTENTICACIÓN — Estado global de sesión.
+// - login/register devuelven Usuario para que la pantalla navegue según rol
+// - aplicarSesion: único punto de mutación (evita undefined.tipo)
+// - Escucha 'sesion-expirada' (web) y limpia estado
+// =====================================================================
+
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { Usuario } from "../models/usuario";
-import { login as apiLogin, register as apiRegister, fetchMe, logout as apiLogout, refreshSession } from "../servicio/auth";
+import { login as apiLogin, register as apiRegister, fetchMe, logout as apiLogout } from "../servicio/auth";
 import { getAccessToken, clearTokens } from "../servicio/api";
 
 interface AuthState {
@@ -8,8 +16,8 @@ interface AuthState {
   tipo: "cliente" | "fabril" | null;
   isAuthenticated: boolean;
   loading: boolean;
-  login: (correo: string, password: string) => Promise<void>;
-  register: (payload: { nombre: string; correo: string; password: string; telefono?: string; tipo: "cliente" | "fabril" }) => Promise<void>;
+  login: (correo: string, password: string) => Promise<Usuario>;
+  register: (payload: { nombre: string; correo: string; password: string; telefono?: string; tipo?: "cliente" | "fabril" }) => Promise<Usuario>;
   logout: () => Promise<void>;
   checkSession: () => Promise<void>;
 }
@@ -22,14 +30,18 @@ export function ProveedorAuth({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const aplicarSesion = (u: Usuario) => {
+    setUsuario(u);
+    setTipo(u.tipo);
+    setIsAuthenticated(true);
+  };
+
   const checkSession = async () => {
     try {
       const token = await getAccessToken();
       if (!token) { setLoading(false); return; }
       const data = await fetchMe();
-      setUsuario(data);
-      setTipo(data.tipo);
-      setIsAuthenticated(true);
+      aplicarSesion(data);
     } catch {
       await clearTokens();
       setUsuario(null);
@@ -40,18 +52,16 @@ export function ProveedorAuth({ children }: { children: ReactNode }) {
     }
   };
 
-  const login = async (correo: string, password: string) => {
+  const login = async (correo: string, password: string): Promise<Usuario> => {
     const data = await apiLogin({ correo, password });
-    setUsuario(data.usuario);
-    setTipo(data.usuario.tipo);
-    setIsAuthenticated(true);
+    aplicarSesion(data.usuario);
+    return data.usuario;
   };
 
-  const register = async (payload: { nombre: string; correo: string; password: string; telefono?: string; tipo: "cliente" | "fabril" }) => {
+  const register = async (payload: { nombre: string; correo: string; password: string; telefono?: string; tipo?: "cliente" | "fabril" }): Promise<Usuario> => {
     const data = await apiRegister(payload);
-    setUsuario(data.usuario);
-    setTipo(data.usuario.tipo);
-    setIsAuthenticated(true);
+    aplicarSesion(data.usuario);
+    return data.usuario;
   };
 
   const logout = async () => {
@@ -61,6 +71,20 @@ export function ProveedorAuth({ children }: { children: ReactNode }) {
     setIsAuthenticated(false);
   };
 
+  // Escuchar expiración de sesión (web) — emitido por api.ts al fallar refresh
+  useEffect(() => {
+    const handler = () => {
+      setUsuario(null);
+      setTipo(null);
+      setIsAuthenticated(false);
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("sesion-expirada", handler);
+      return () => window.removeEventListener("sesion-expirada", handler);
+    }
+  }, []);
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { checkSession(); }, []);
 
   return (

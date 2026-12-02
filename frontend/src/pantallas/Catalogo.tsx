@@ -24,6 +24,7 @@ export function CatalogoScreen() {
     finally { setLoading(false); }
   };
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { fetchCatalogo(); }, [grupo]);
 
   if (loading) return <ActivityIndicator size="large" />;

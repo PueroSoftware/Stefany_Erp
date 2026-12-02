@@ -1,3 +1,11 @@
+// src/servicio/auth.ts
+// =====================================================================
+// AUTENTICACIÓN — Normaliza contratos backend ↔ frontend.
+// - login: backend devuelve {access, refresh} → hacemos fetchMe() para usuario
+// - register: backend devuelve {message, token, usuario} → normalizamos token→access
+// - Tipado estricto: fetchMe() devuelve Usuario, no any
+// =====================================================================
+
 import { api, setTokens, clearTokens } from "./api";
 import type { Usuario } from "../models/usuario";
 
@@ -11,7 +19,7 @@ export interface RegisterPayload {
   correo: string;
   password: string;
   telefono?: string;
-  tipo: "cliente" | "fabril";
+  tipo?: "cliente" | "fabril";
 }
 
 export interface LoginResponse {
@@ -20,30 +28,66 @@ export interface LoginResponse {
   usuario: Usuario;
 }
 
+interface RespuestaAuthCruda {
+  access?: string;
+  refresh?: string;
+  token?: string;
+  usuario?: Usuario;
+  message?: string;
+}
+
 export async function login({ correo, password }: LoginPayload): Promise<LoginResponse> {
-  const { data } = await api.post<LoginResponse>("/auth/login/", { correo, password });
-  await setTokens(data.access, data.refresh);
-  return data;
+  const { data } = await api.post<RespuestaAuthCruda>("/auth/login/", { correo, password });
+
+  const access = data.access ?? data.token;
+  if (!access) throw new Error("El servidor no devolvió un token de acceso");
+
+  // Guardar ANTES de fetchMe: si no, /auth/me/ viaja sin Authorization
+  await clearTokens();
+  await setTokens(access, data.refresh);
+
+  const usuario = data.usuario ?? (await fetchMe());
+  if (!usuario) throw new Error("El servidor no devolvió los datos del usuario");
+
+  return { access, refresh: data.refresh ?? "", usuario };
 }
 
 export async function register(payload: RegisterPayload): Promise<LoginResponse> {
-  const { data } = await api.post<LoginResponse>("/auth/register/", payload);
-  await setTokens(data.access, data.refresh);
-  return data;
+  const { data } = await api.post<RespuestaAuthCruda>("/auth/register/", payload);
+
+  const access = data.access ?? data.token;
+  if (!access) throw new Error("El servidor no devolvió un token de acceso");
+
+  await clearTokens();
+  await setTokens(access, data.refresh);
+
+  const usuario = data.usuario ?? (await fetchMe());
+  if (!usuario) throw new Error("El servidor no devolvió los datos del usuario");
+
+  return { access, refresh: data.refresh ?? "", usuario };
 }
 
 export async function refreshSession(refreshToken: string) {
-  const { data } = await api.post("/auth/token/refresh/", { refresh: refreshToken });
+  const { data } = await api.post<{ access: string; refresh?: string }>(
+    "/auth/token/refresh/",
+    { refresh: refreshToken }
+  );
   await setTokens(data.access, data.refresh);
   return data;
 }
 
-export async function fetchMe() {
-  const { data } = await api.get("/auth/me/");
+export async function fetchMe(): Promise<Usuario> {
+  const { data } = await api.get<Usuario>("/auth/me/");
   return data;
 }
 
-export async function updateProfile(payload: Partial<{ nombre: string; apellido: string; telefono: string; direccion: string; ciudad: string }>) {
+export async function updateProfile(payload: Partial<{
+  nombre: string;
+  apellido: string;
+  telefono: string;
+  direccion: string;
+  ciudad: string;
+}>) {
   const { data } = await api.put("/auth/me/", payload);
   return data;
 }
