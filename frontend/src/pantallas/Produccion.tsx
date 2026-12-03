@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, FlatList, StyleSheet, ActivityIndicator } from "react-native";
-import { listarOrdenesProduccion, listarProductosTerminados, OrdenProduccion, ProductoTerminado } from "../servicio/fabril";
+import { listarOrdenesProduccion, listarProductosTerminados } from "../servicio/fabril";
+import type { OrdenProduccion } from "../models/inventario";
+import type { ProductoTerminado } from "../models/producto";
 import { colores } from "../tema/colores";
 
 export function ProduccionScreen() {
@@ -22,7 +24,7 @@ export function ProduccionScreen() {
       style={{ backgroundColor: colores.fondo.crema }}
       contentContainerStyle={styles.lista}
       data={ordenes}
-      keyExtractor={(o) => String(o.id)}
+      keyExtractor={(o) => String(o.id_orden)}
       ListHeaderComponent={
         <>
           <Text style={[styles.titulo, { color: colores.texto.oscuro }]}>Produccion</Text>
@@ -43,7 +45,7 @@ export function ProduccionScreen() {
         <>
           <Text style={styles.seccion}>Productos terminados ({productos.length})</Text>
           {productos.map((p) => (
-            <View key={p.id} style={styles.fila}>
+            <View key={p.id_producto} style={styles.fila}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.nombre}>{p.nombre}</Text>
                 <Text style={styles.detalle}>Codigo: {p.codigo_producto} — Stock: {p.stock_disponible}</Text>

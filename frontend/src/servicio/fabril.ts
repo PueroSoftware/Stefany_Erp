@@ -9,94 +9,10 @@
 // =====================================================================
 
 import { api } from "./api";
-
-// ---- Tipos exportados (campos reales de cada modelo Django) ------------
-
-export interface MateriaPrima {
-  id: number;
-  nombre: string;
-  unidad_medida: string;
-  stock_minimo: string;
-  stock_maximo: string;
-  precio_promedio: string;
-  activo: boolean;
-}
-
-export interface StockMateriaPrima {
-  id: number;
-  lote: string;
-  cantidad_disponible: string;
-  cantidad_reservada: string;
-  fecha_vencimiento: string;
-  estado: string;
-  ubicacion: string;
-}
-
-export interface Compra {
-  id: number;
-  numero_factura: string;
-  fecha_compra: string;
-  subtotal: string;
-  iva: string;
-  total: string;
-  estado: string;
-}
-
-export interface Proveedor {
-  id: number;
-  nombre: string;
-  ruc_ci: string;
-  contacto: string;
-  telefono: string;
-}
-
-export interface ProductoTerminado {
-  id: number;
-  codigo_producto: string;
-  nombre: string;
-  stock_disponible: number;
-  precio_venta: string;
-  activo: boolean;
-}
-
-export interface OrdenProduccion {
-  id: number;
-  numero_orden: string;
-  cantidad_producir: string;
-  fecha_inicio: string;
-  estado: string;
-}
-
-export interface Venta {
-  id_venta: number;
-  fecha_venta: string;
-  total_venta: string;
-  tipo_venta: string;
-  estado: string;
-  vendedor: string;
-}
-
-export interface Pedido {
-  id_pedido: number;
-  fecha_pedido: string;
-  estado: string;
-  total: string;
-}
-
-// Tipo genérico de respuesta paginada de DRF
-interface RespuestaPaginada<T> {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  results: T[];
-}
-
-// extraerResultados: DRF SIEMPRE devuelve { results: [...] } con
-// PageNumberPagination, pero por si algún endpoint devuelve array
-// directo (sin paginación), lo manejamos defensivamente.
-function extraerResultados<T>(data: RespuestaPaginada<T> | T[]): T[] {
-  return Array.isArray(data) ? data : (data?.results ?? []);
-}
+import type { MateriaPrima, StockMateriaPrima, Compra, Proveedor, OrdenProduccion } from "../models/inventario";
+import type { ProductoTerminado } from "../models/producto";
+import type { Pedido, Venta } from "../models/pedido";
+import { extraerResultados } from "../models/paginacion";
 
 // ---- INVENTARIO ----------------------------------------------------------
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, FlatList, StyleSheet, ActivityIndicator } from "react-native";
-import { listarVentas, Venta } from "../servicio/fabril";
+import { listarVentas } from "../servicio/fabril";
+import type { Venta } from "../models/pedido";
 import { colores } from "../tema/colores";
 
 export function VentasScreen() {

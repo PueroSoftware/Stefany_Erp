@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, FlatList, StyleSheet, ActivityIndicator } from "react-native";
-import { listarMateriasPrimas, listarStock, MateriaPrima, StockMateriaPrima } from "../servicio/fabril";
+import { listarMateriasPrimas, listarStock } from "../servicio/fabril";
+import type { MateriaPrima, StockMateriaPrima } from "../models/inventario";
 import { colores } from "../tema/colores";
 
 export function InventarioScreen() {
@@ -22,7 +23,7 @@ export function InventarioScreen() {
       style={{ backgroundColor: colores.fondo.crema }}
       contentContainerStyle={styles.lista}
       data={materias}
-      keyExtractor={(m) => String(m.id)}
+      keyExtractor={(m) => String(m.id_insumo)}
       ListHeaderComponent={<Text style={[styles.titulo, { color: colores.texto.oscuro }]}>Inventario</Text>}
       ListEmptyComponent={<Text style={styles.vacio}>No hay materias primas registradas</Text>}
       renderItem={({ item }) => {

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, FlatList, StyleSheet, ActivityIndicator } from "react-native";
-import { listarCompras, Compra } from "../servicio/fabril";
+import { listarCompras } from "../servicio/fabril";
+import type { Compra } from "../models/inventario";
 import { colores } from "../tema/colores";
 
 export function ComprasScreen() {
@@ -21,7 +22,7 @@ export function ComprasScreen() {
       style={{ backgroundColor: colores.fondo.crema }}
       contentContainerStyle={styles.lista}
       data={compras}
-      keyExtractor={(c) => String(c.id)}
+      keyExtractor={(c) => String(c.id_compra)}
       ListHeaderComponent={<Text style={[styles.titulo, { color: colores.texto.oscuro }]}>Compras</Text>}
       ListEmptyComponent={<Text style={styles.vacio}>No hay compras registradas</Text>}
       renderItem={({ item }) => (
