@@ -47,3 +47,4 @@ web-build/
 .env.*
 !.env.example
 !.env.example.*
+backend/media_webp/
