@@ -7,6 +7,34 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [No publicado] - 2026-12-02
+
+### Añadido
+- **Frontend: Fase 3 — Contratos de datos reales** (commit `db90017`)
+  - `models/producto.ts`: `ProductoTerminado` con PK real `id_producto` + FKs `id_aroma`, `id_color`, `id_presentacion`
+  - `models/pedido.ts`: `Pedido` (`id_pedido`, `numero_pedido`, `id_usuario`, `metodo_pago`, `estado_pago`, `subtotal`, `descuento`, `iva`, `envio`, `total`) + `Venta`
+  - `models/inventario.ts`: `MateriaPrima` (`id_insumo`, `id_categoria`), `StockMateriaPrima` (`id_stock`, `id_insumo`), `Compra` (`id_compra`, `id_proveedor`), `Proveedor` (`id_proveedor`), `OrdenProduccion` (`id_orden`, `id_producto`)
+  - `models/paginacion.ts`: `RespuestaPaginada<T>` + `extraerResultados()` compartido
+  - `servicio/fabril.ts`: limpiado (borradas 8 interfaces locales, importa de `models/`)
+  - `keyExtractor` corregidos: `Inventario.tsx:id_insumo`, `Compras.tsx:id_compra`, `Produccion.tsx:id_orden`/`id_producto`, `Ventas.tsx:id_venta`
+
+- **Frontend+Backend: Fase 4 — Aromas ALOE-VERA y CEREZA + imágenes R2** (commits `79f5967`, `ca226a8`)
+  - `produccion/management/commands/seed_aromas.py`: comando idempotente (`get_or_create` sobre `nombre` único)
+  - Aromas insertados: `ALOE-VERA` (id=22), `CEREZA` (id=23)
+  - Imágenes referenciales 1024x1024 estilo `e_coco.png`: `e_aloe-vera.png`, `e_cereza.png`
+  - `sync_r2 --grupo esencia`: 23 archivos convertidos/subidos/registrados (22 PNG→WebP + 1 WebP tal cual)
+  - `ObjectStorage` poblado con URLs públicas R2 (grupo `esencia`, `orden` alfabético)
+
+### Corregido
+- `eslint.config.js`: flat config con spread `...expoConfig` (evita "Unexpected array")
+- `.gitignore`: añadido `backend/media_webp/` (generado por `sync_r2`, no versionar)
+
+### Seguridad
+- R2 bucket `tienda-soap-images` requiere **Public access** habilitado en Cloudflare Dashboard (actualmente 403 en URLs públicas)
+- Pipeline `sync_r2` usa credenciales de `.env` raíz (ya configuradas: `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL`)
+
+---
+
 ## [No publicado] - 2026-12-01
 
 ### Añadido
