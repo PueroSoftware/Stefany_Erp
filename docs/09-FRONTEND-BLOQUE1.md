@@ -151,6 +151,7 @@ npm run lint
 
 # DB local (Docker)
 docker run -d --name stefany-postgres \
-  -e POSTGRES_DB=TiendaSoap -e POSTGRES_USER=tiendasoap -e POSTGRES_PASSWORD=tiendasoap123 \
+  -e POSTGRES_DB=TiendaSoap -e POSTGRES_USER=tiendasoap -e POSTGRES_PASSWORD="$DB_PASSWORD" \
   -p 5433:5432 postgres:16-alpine
+# $DB_PASSWORD se define en .env (ignorado por Git). Nunca escribir el valor aquí.
 ```
