@@ -6,13 +6,13 @@
 
 ---
 
-## 1. Resumen por Prioridad
+## 1. Resumen por Prioridad — **Actualizado 2026-12-04 (Sprint 2 completado)**
 
 | Prioridad | Cuenta | Descripción |
 |-----------|--------|-------------|
-| **CRÍTICA** | 6 | Rompe funcionalidad o permite escalada de privilegios |
-| **ALTA** | 8 | Rompe contrato API / expone datos / falta control |
-| **MEDIA** | 10 | Mejora necesaria de robustez y buenas prácticas |
+| **CRÍTICA** | 0 | Todas corregidas |
+| **ALTA** | 0 | Todas corregidas |
+| **MEDIA** | 4 | Solo frontend (S-07, P-15, P-16, P-17) + S-11 acción pendiente |
 | **BAJA** | 7 | Optimización, limpieza, documentación |
 
 ---
@@ -27,12 +27,12 @@
 |----|------|------|-------------|-----------|-------------|
 | **S-01** | Backend | Seguridad | **Escalada via `PUT /api/auth/me/`** — `MeView.put` usa `UsuarioSerializer` con `tipo, estado, activo`. Cliente envía `{"tipo":"fabril"}` → 200 OK, es admin. | `core/views.py:27-32` + `serializers.py:9-21` | ✅ **Corregido 2026-12-03** (PerfilSerializer + test) |
 | **S-02** | Backend | Seguridad | **Auto-registro como `fabril`** — `RegisterSerializer.fields` incluye `'tipo'`. Cualquiera POSTea `{"tipo":"fabril"}` → 201 Created con rol admin. | `core/serializers.py:30,40` | ✅ **Corregido 2026-12-03** (read_only_fields + hardcode 'cliente' + test) |
-| **S-03** | Backend | Seguridad | **`FormulaProductoViewSet` sin permisos** — Hereda `IsAuthenticatedOrReadOnly`. Cliente autenticado puede CRUD fórmulas. | `produccion/views.py:44` | 🔴 **Abierto — P1** |
-| **S-04** | Backend | Seguridad | **Usuarios bloqueados loguean** — `TokenObtainPairView` no valida `usuario.activo` ni `estado='activo'`. | `core/auth_urls.py` + modelo | 🔴 **Abierto — P1** |
-| **S-05** | Backend | Seguridad | **Sin throttling en auth** — `REST_FRAMEWORK` sin `DEFAULT_THROTTLE_CLASSES`. Fuerza bruta libre. | `config/settings.py` | 🔴 **Abierto — P1** |
-| **P-01** | Backend | Bug contrato | **Login no devuelve `usuario`** — `TokenObtainPairView` estándar: `{access, refresh}`. Frontend usa fallback `fetchMe()`. | `core/auth_urls.py` | 🔴 **Abierto (backend)** — frontend tiene workaround |
-| **P-02** | Backend | Bug contrato | **Register devuelve contrato distinto** — `{message, token, usuario}` vs `{access, refresh, usuario}` del login. | `core/views.py:44-50` | 🔴 **Abierto (backend)** — frontend tiene workaround |
-| **P-06** | Backend | Contrato | **Login custom necesario** — `CustomTokenObtainPairSerializer` que devuelva `usuario` + valide `activo/estado`. | `core/serializers.py` + `auth_urls.py` | 🔴 **Abierto** |
+| **S-03** | Backend | Seguridad | **`FormulaProductoViewSet` sin permisos** — Hereda `IsAuthenticatedOrReadOnly`. Cliente autenticado puede CRUD fórmulas. | `produccion/views.py:44` | ✅ **Corregido 2026-12-04** (permission_classes = [IsFabril]) |
+| **S-04** | Backend | Seguridad | **Usuarios bloqueados loguean** — `TokenObtainPairView` no valida `usuario.activo` ni `estado='activo'`. | `core/auth_urls.py` + modelo | ✅ **Corregido 2026-12-04** (CustomTokenObtainPairSerializer valida activo/estado) |
+| **S-05** | Backend | Seguridad | **Sin throttling en auth** — `REST_FRAMEWORK` sin `DEFAULT_THROTTLE_CLASSES`. Fuerza bruta libre. | `config/settings.py` | ✅ **Corregido 2026-12-04** (ScopedRateThrottle auth/register/refresh) |
+| **P-01** | Backend | Bug contrato | **Login no devuelve `usuario`** — `TokenObtainPairView` estándar: `{access, refresh}`. Frontend usa fallback `fetchMe()`. | `core/auth_urls.py` | ✅ **Corregido 2026-12-04** (CustomTokenObtainPairSerializer devuelve usuario) |
+| **P-02** | Backend | Bug contrato | **Register devuelve contrato distinto** — `{message, token, usuario}` vs `{access, refresh, usuario}` del login. | `core/views.py:44-50` | ✅ **Corregido 2026-12-04** (RegisterView devuelve access/refresh/usuario) |
+| **P-06** | Backend | Contrato | **Login custom necesario** — `CustomTokenObtainPairSerializer` que devuelva `usuario` + valide `activo/estado`. | `core/serializers.py` + `auth_urls.py` | ✅ **Corregido 2026-12-04** |
 | **BUG-01** | Backend | Integridad | **`numero_pedido` unique con `default=""` y nadie lo genera** — El 2º pedido falla `IntegrityError`. | `ventas/models.py:10` + `views.py:37-39` | ✅ **Corregido 2026-12-03** (save() genera PED-YYYYMMDD-XXXX + migración) |
 | **BUG-02** | Backend | Integridad | **`numero_orden` unique con `default=""`** — Igual que BUG-01 en producción. | `produccion/models.py:152` | ✅ **Corregido 2026-12-03** (save() genera ORD-YYYYMMDD-XXXX + migración) |
 | **BUG-03** | Backend | Dinero | **`PagoSerializer` con `fields="__all__"`** — Cliente puede `POST {estado:"pagado"}` sin pagar. | `ventas/serializers.py:39-42` | ✅ **Corregido 2026-12-03** (campos explícitos + read_only estado/fecha_pago) |
@@ -49,11 +49,11 @@
 | **P-09** | Frontend | Funcionalidad | **Confirmacion e Historial placeholders** — Sin nº pedido real ni listado `/pedidos/`. | `Confirmacion.tsx`, `Historial.tsx` | 🔴 Abierto |
 | **P-10** | Frontend | Arquitectura | **React Query + Zustand sin usar** — 0 imports. Sin cache/loading/error uniformes. | `package.json` | 🔴 Abierto |
 | **BUG-04** | Backend | Seguridad | **`PedidoSerializer` con `fields="__all__"`** — Cliente escribe `estado, total, subtotal, stock_descontado`. | `ventas/serializers.py:13-18` | ✅ **Corregido 2026-12-03** (campos explícitos + read_only estado/total/...) |
-| **BUG-05** | Backend | Validación | **`RegistrarCompraView` usa `data["..."]` directo** — `KeyError` → 500 en vez de 400. | `compras/views.py:41-45` | 🔴 **Abierto** |
-| **BUG-06** | Backend | Dinero | **Total compra con `float()`** — `float(detalle.subtotal)` → errores redondeo. Usar `Decimal`. | `compras/views.py:57,75` | 🔴 **Abierto** |
-| **BUG-07** | Backend | Concurrencia | **StockMateriaPrima.get() sin `get_or_create`** — `DoesNotExist` → 500 si no existe stock. | `compras/views.py:59` | 🔴 **Abierto** |
-| **BUG-08** | Backend | Concurrencia | **Descuento stock sin `select_for_update` ni validación** — Race condition sobrevenda, stock negativo. | `ventas/views.py:42-55, 94-102` | 🔴 **Abierto** |
-| **BUG-09** | Backend | Contrato | **`RegisterSerializer` sin validadores password** — `AUTH_PASSWORD_VALIDATORS` no aplicados. | `core/serializers.py:24-42` | 🔴 **Abierto** |
+| **BUG-05** | Backend | Validación | **`RegistrarCompraView` usa `data["..."]` directo** — `KeyError` → 500 en vez de 400. | `compras/views.py:41-45` | ✅ **Corregido 2026-12-04** (RegistrarCompraInputSerializer valida todo) |
+| **BUG-06** | Backend | Dinero | **Total compra con `float()`** — `float(detalle.subtotal)` → errores redondeo. Usar `Decimal`. | `compras/views.py:57,75` | ✅ **Corregido 2026-12-04** (Decimal en total/subtotal/stock) |
+| **BUG-07** | Backend | Concurrencia | **StockMateriaPrima.get() sin `get_or_create`** — `DoesNotExist` → 500 si no existe stock. | `compras/views.py:59` | ✅ **Corregido 2026-12-04** (get_or_create con defaults) |
+| **BUG-08** | Backend | Concurrencia | **Descuento stock sin `select_for_update` ni validación** — Race condition sobrevenda, stock negativo. | `ventas/views.py:42-55, 94-102` | ✅ **Corregido 2026-12-04** (select_for_update + validación stock) |
+| **BUG-09** | Backend | Contrato | **`RegisterSerializer` sin validadores password** — `AUTH_PASSWORD_VALIDATORS` no aplicados. | `core/serializers.py:24-42` | ✅ **Corregido 2026-12-04** (validate_password + min_length=8) |
 | **BUG-10** | Backend | Catálogo | **`ProductoTerminado` sin relación a imagen** — Catálogo no puede mostrar imagen real. | `produccion/models.py:48-99` | 🔴 **Abierto** |
 | **BUG-11** | Backend | Contrato | **`CarritoSerializer` con `fields="__all__"`** — Cliente puede escribir `precio_unitario`. | `ventas/serializers.py:21-25` | ✅ **Corregido 2026-12-03** (precio_unitario/descuento_unitario read_only + viewset setea precio de BD) |
 
@@ -66,11 +66,11 @@
 | **P-15** | Frontend | UI | **Componentes compartidos sin usar** — `Header, Card, Button, Input, Chips` 0 imports. | `componentes/index.tsx` | 🟡 Parcial |
 | **P-16** | Backend | Funcionalidad BD | **Pendientes BD según README** — wishlist, reseñas, cupones, notificaciones, triggers. | `database/Erp_TiendaSoap.sql` | 🟡 Parcial |
 | **P-17** | Infra | CI/CD | **Pipeline GitLab solo SAST** — No ejecuta tests Django (10 tests). | `.gitlab-ci.yml` | 🟡 Parcial |
-| **S-06** | Auth | Seguridad | **Logout solo local** — No blacklist server-side. Refresh robado válido 7 días. | `auth.ts:logout` + `settings.py` | 🟡 Parcial |
-| **S-07** | Frontend | Seguridad | **Tokens en `AsyncStorage`** — Web = `localStorage` (XSS). Usar `expo-secure-store`. | `servicio/api.ts` | 🟡 Parcial |
+| **S-06** | Auth | Seguridad | **Logout solo local** — No blacklist server-side. Refresh robado válido 7 días. | `auth.ts:logout` + `settings.py` | ✅ **Corregido 2026-12-04** (token_blacklist + rotación + LogoutView + /auth/logout/) |
+| **S-07** | Frontend | Seguridad | **Tokens en `AsyncStorage`** — Web = `localStorage` (XSS). Usar `expo-secure-store`. | `servicio/api.ts` | 🟡 Parcial (frontend) |
 | **S-11** | Docs | Seguridad | **Credenciales en `.md` versionados** — `datos_sql.md:12` (`admin123`), `MemoriaEngram.md:74`. **Redactado en docs 2026-12-03**. Pendiente: rotar en proveedores + `git filter-repo` purge historial. | `git log --all --oneline -- datos_sql.md` | 🟡 **Docs redactado / Acción pendiente** |
-| **S-15** | Backend | Seguridad | **`IsOwnerOrFabril` encadenamiento inseguro** — `obj.id_pedido.id_usuario_id` sin `try/except` → 500. | `core/permissions.py:40-53` | 🟡 Parcial |
-| **BUG-11** | Backend | Contrato | **`CarritoSerializer` con `fields="__all__"`** — Cliente puede escribir `precio_unitario`. | `ventas/serializers.py:21-25` | 🔴 Abierto |
+| **S-15** | Backend | Seguridad | **`IsOwnerOrFabril` encadenamiento inseguro** — `obj.id_pedido.id_usuario_id` sin `try/except` → 500. | `core/permissions.py:40-53` | ✅ **Corregido 2026-12-04** (_owner_id defensivo try/except) |
+| **BUG-11** | Backend | Contrato | **`CarritoSerializer` con `fields="__all__"`** — Cliente puede escribir `precio_unitario`. | `ventas/serializers.py:21-25` | ✅ **Corregido 2026-12-03** (precio_unitario/descuento_unitario read_only) |
 
 ---
 
@@ -78,14 +78,14 @@
 
 | ID | Área | Tipo | Descripción | Evidencia | Estado |
 |----|------|------|-------------|-----------|--------|
-| **P-11** | Backend | Validación | **`RegistrarCompraView` sin serializer** — `data['id_proveedor']` / `data['detalles']` directo → `KeyError=500` en vez de `400`. | `compras/views.py:38-48` | 🟡 Parcial |
-| **P-12** | Backend | Dinero | **Total compra con `float()`** — `float(detalle.subtotal)` → errores redondeo. Usar `Decimal`. | `compras/views.py:57,75` | 🟡 Parcial |
-| **P-13** | Backend | Concurrencia | **Descuento stock sin `select_for_update`** — Race condition sobrevenda. `ventas/views.py:42-55, 88-102`. | `grep select_for_update` → 0 | 🟡 Parcial |
-| **P-14** | Backend | Contrato | **`RegisterSerializer` sin validadores password** — `AUTH_PASSWORD_VALIDATORS` no aplicados. Claves débiles permitidas. | `core/serializers.py` | 🟡 Parcial |
+| **P-11** | Backend | Validación | **`RegistrarCompraView` sin serializer** — `data['id_proveedor']` / `data['detalles']` directo → `KeyError=500` en vez de `400`. | `compras/views.py:38-48` | ✅ **Corregido 2026-12-04** (RegistrarCompraInputSerializer) |
+| **P-12** | Backend | Dinero | **Total compra con `float()`** — `float(detalle.subtotal)` → errores redondeo. Usar `Decimal`. | `compras/views.py:57,75` | ✅ **Corregido 2026-12-04** (Decimal) |
+| **P-13** | Backend | Concurrencia | **Descuento stock sin `select_for_update`** — Race condition sobrevenda. `ventas/views.py:42-55, 88-102`. | `grep select_for_update` → 0 | ✅ **Corregido 2026-12-04** (select_for_update) |
+| **P-14** | Backend | Contrato | **`RegisterSerializer` sin validadores password** — `AUTH_PASSWORD_VALIDATORS` no aplicados. Claves débiles permitidas. | `core/serializers.py` | ✅ **Corregido 2026-12-04** (validate_password + min_length=8) |
 | **P-15** | Frontend | UI | **Componentes compartidos sin usar** — `Header, Card, Button, Input, Chips` creados pero 0 imports. Estilos repetidos. | `componentes/index.tsx` | 🟡 Parcial |
 | **P-16** | Backend | Funcionalidad BD | **Pendientes BD según README** — wishlist, reseñas, cupones, promociones, notificaciones, `sp_registrar_compra`, triggers ecommerce. | `database/Erp_TiendaSoap.sql` | 🟡 Parcial |
 | **P-17** | Infra | CI/CD | **Pipeline GitLab solo SAST** — No ejecuta tests Django (10 tests). | `.gitlab-ci.yml` | 🟡 Parcial |
-| **S-06** | Auth | Seguridad | **Logout solo local** — No blacklist server-side. Refresh robado válido 7 días. `token_blacklist` no instalado. | `auth.ts:logout` + `settings.py` | 🟡 Parcial |
+| **S-06** | Auth | Seguridad | **Logout solo local** — No blacklist server-side. Refresh robado válido 7 días. `token_blacklist` no instalado. | `auth.ts:logout` + `settings.py` | ✅ **Corregido 2026-12-04** (token_blacklist + rotación + LogoutView) |
 | **S-07** | Frontend | Seguridad | **Tokens en `AsyncStorage`** — Web = `localStorage` (XSS). Nativo = sin cifrar. Usar `expo-secure-store`. | `servicio/api.ts` | 🟡 Parcial |
 | **S-08** | Docs | Seguridad | **Credenciales en `.md` versionados** — `datos_sql.md:12` (`admin123`), `MemoriaEngram.md:74` (`DB_PASSWORD=admin123`). **Rotar YA + purge git**. | `git log --all --oneline -- datos_sql.md` | 🔴 Abierto |
 

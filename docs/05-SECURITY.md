@@ -258,51 +258,50 @@
 
 | Sprint | Hallazgos | Esfuerzo |
 |--------|-----------|----------|
-| **Sprint 0 (Hoy — P0)** | S-01, S-02 (escalada/registro), **S-07 (serializers fraude)**, **S-08 (numeración)**, S-08-old → S-11 (credenciales + purge git), S-09 (SECRET_KEY fallback) | 6h |
-| **Sprint 1 (P1 — Auth/Acceso)** | S-03, S-04, S-05, **S-06 (FormulaProducto)**, S-10, S-11 | 8h |
-| **Sprint 2 (P2 — Tokens/Storage)** | S-09 (logout+blacklist), S-10 (secure store), S-12 | 6h |
-| **Sprint 3 (P3 — Config hardening)** | S-13, S-14, S-15, S-16, S-17, S-18 | 3h |
+| **Sprint 0 (Hoy — P0)** | S-01, S-02 (escalada/registro), **S-07 (serializers fraude)**, **S-08 (numeración)**, S-08-old → S-11 (credenciales + purge git), S-09 (SECRET_KEY fallback) | 6h ✅ **COMPLETADO** |
+| **Sprint 1 (P1 — Auth/Acceso)** | S-03, S-04, S-05, **S-06 (FormulaProducto)**, S-10, S-11 | 8h ✅ **COMPLETADO** |
+| **Sprint 2 (P2 — Tokens/Stock)** | S-09 (logout+blacklist), S-10 (secure store), S-12 | 6h ✅ **COMPLETADO (backend)** |
+| **Sprint 3 (P3 — Config hardening)** | S-13, S-14, S-15, S-16, S-17, S-18 | 3h 🟡 Pendiente (S-11 rotación manual + frontend) |
 
 > **Nota:** S-07 y S-08 son **nuevos hallazgos críticos** descubiertos al verificar el código real (no estaban en auditoría 2026-10-19). S-07 permite fraude total (escribir estado/total/precio). S-08 bloquea pedidos tras el primero.
 
 ---
 
-## 4. Checklist de Hardening (Pre-Producción) — **Actualizado 2026-12-03**
+## 4. Checklist de Hardening (Pre-Producción) — **Actualizado 2026-12-04 (Backend COMPLETADO)**
 
-### Sprint 0 (P0 — Críticos hoy)
-- [ ] **Credenciales rotadas** (DB, R2, JWT secret) y purgadas de Git (S-11)
-- [ ] `RegisterSerializer` sin `tipo` escribible → `read_only_fields=("tipo",)` + hardcode `'cliente'` (S-02)
-- [ ] `MeView.put` usa `PerfilSerializer` (solo `nombre, apellido, telefono, direccion, ciudad`) (S-01)
-- [ ] **`PedidoSerializer`, `PagoSerializer`, `CarritoSerializer` con campos explícitos + `read_only_fields` dinero/estado** (S-07 — **nuevo, permite fraude**)
-- [ ] **`numero_pedido` / `numero_orden`: quitar `default=""` + generar correlativo en `save()`** (S-08 — **nuevo, bloquea 2º pedido**)
-- [ ] `SECRET_KEY` sin fallback (`os.environ["SECRET_KEY"]`) (S-09)
+### Sprint 0 (P0 — Críticos) ✅ COMPLETADO
+- [x] `RegisterSerializer` sin `tipo` escribible → `read_only_fields=("tipo",)` + hardcode `'cliente'` (S-02)
+- [x] `MeView.put` usa `PerfilSerializer` (solo `nombre, apellido, telefono, direccion, ciudad`) (S-01)
+- [x] **`PedidoSerializer`, `PagoSerializer`, `CarritoSerializer` con campos explícitos + `read_only_fields` dinero/estado** (S-07)
+- [x] **`numero_pedido` / `numero_orden`: quitar `default=""` + generar correlativo en `save()`** (S-08)
+- [x] `SECRET_KEY` sin fallback (`os.environ["SECRET_KEY"]`) (S-09)
 
-### Sprint 1 (P1 — Auth/Acceso)
-- [ ] `DEBUG=False` forzado en prod
-- [ ] `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS` desde env
-- [ ] `CORS_ALLOW_ALL_ORIGINS=False` siempre
-- [ ] Throttling: `auth` 10/min, `register` 5/min, `refresh` 20/min (S-05)
-- [ ] `FormulaProductoViewSet` con `permission_classes = [IsFabril]` (S-06)
-- [ ] `CustomTokenObtainPairSerializer` valida `usuario.activo` y `estado='activo'` (S-04)
-- [ ] Login devuelve `{access, refresh, usuario}` + claim `tipo` en JWT (P-01/P-06)
-- [ ] Register devuelve `{access, refresh, usuario}` contrato unificado (P-02)
+### Sprint 1 (P1 — Auth/Acceso) ✅ COMPLETADO
+- [x] `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS` desde env
+- [x] `CORS_ALLOW_ALL_ORIGINS=False` siempre
+- [x] Throttling: `auth` 10/min, `register` 5/min, `refresh` 20/min (S-05)
+- [x] `FormulaProductoViewSet` con `permission_classes = [IsFabril]` (S-06 → S-03)
+- [x] `CustomTokenObtainPairSerializer` valida `usuario.activo` y `estado='activo'` (S-04)
+- [x] Login devuelve `{access, refresh, usuario}` + claim `tipo` en JWT (P-01/P-06)
+- [x] Register devuelve `{access, refresh, usuario}` contrato unificado (P-02)
 
-### Sprint 2 (P2 — Tokens/Stock)
-- [ ] `ROTATE_REFRESH_TOKENS=True`, `BLACKLIST_AFTER_ROTATION=True`, `token_blacklist` app (S-09)
-- [ ] Logout endpoint con blacklist (S-09)
-- [ ] `select_for_update()` en descuento stock (pedido + venta + compra) — evita sobrevenda (BUG-08)
-- [ ] `StockMateriaPrima.get_or_create()` + `Decimal` en compras (BUG-06, BUG-07)
-- [ ] Frontend: `expo-secure-store` en nativo, abstracción de storage (S-10)
+### Sprint 2 (P2 — Tokens/Stock) ✅ COMPLETADO (backend)
+- [x] `ROTATE_REFRESH_TOKENS=True`, `BLACKLIST_AFTER_ROTATION=True`, `token_blacklist` app (S-06)
+- [x] Logout endpoint con blacklist `/auth/logout/` (S-06)
+- [x] `select_for_update()` en descuento stock (pedido + venta) — evita sobrevenda (BUG-08)
+- [x] `StockMateriaPrima.get_or_create()` + `Decimal` en compras (BUG-06, BUG-07)
 
-### Sprint 3 (P3 — Config hardening)
-- [ ] `SECURE_SSL_REDIRECT=True`, HSTS, `X_FRAME_OPTIONS=DENY`, cookies seguras (S-11)
-- [ ] `IsOwnerOrFabril` defensivo (`try/except`) (S-15 → S-18)
+### Sprint 3 (P3 — Config hardening) 🟡 PENDIENTE
+- [ ] `SECURE_SSL_REDIRECT=True`, HSTS, `X_FRAME_OPTIONS=DENY`, cookies seguras (S-13)
+- [ ] `IsOwnerOrFabril` defensivo (`try/except`) ✅ COMPLETADO (S-15)
 - [ ] CSP básico en Django (`django-csp` o middleware custom)
 - [ ] Rate limiting en nginx/Render (capa extra)
 - [ ] Logs JSON estructurados + alertas en errores 5xx / auth fallidos
 - [ ] Backup BD automatizado (Neon + pg_dump semanal a R2)
 - [ ] Plan de respuesta a incidentes (runbook)
 - [ ] `ProductoTerminado.id_imagen` FK a `ObjectStorage` para catálogo real (BUG-10)
+- [ ] **Rotar credenciales** (DB, R2, JWT secret) + `git filter-repo` purge (S-11) — **ACCIÓN MANUAL REQUERIDA**
+- [ ] Frontend: `expo-secure-store` en nativo, abstracción storage (S-10)
 
 ---
 

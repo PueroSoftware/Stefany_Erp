@@ -7,6 +7,33 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [No publicado] - 2026-12-04
+
+### Corregido (Sprint 2 — Backend bugs + hardening)
+- **S-13**: `ALLOWED_HOSTS` desde variable de entorno (quita `10.0.2.2` hardcodeado)
+- **S-14**: `UsuarioListSerializer` sin PII (`telefono`, `direccion`, `ciudad`) + `get_serializer_class` en `UsuarioViewSet`
+- **S-15**: `IsOwnerOrFabril._owner_id` defensivo con `try/except` (evita 500 en FK rota)
+- **S-06**: `token_blacklist` app + `ROTATE_REFRESH_TOKENS=True` + `BLACKLIST_AFTER_ROTATION=True` + `LogoutView` + endpoint `/auth/logout/`
+- **BUG-08**: `select_for_update()` en `PedidoViewSet.perform_update` y `VentaViewSet.perform_create` + validación stock suficiente antes de descontar
+- **BUG-05/06/07**: `RegistrarCompraView` con `RegistrarCompraInputSerializer` (validación 400), `Decimal` en totales, `get_or_create` en `StockMateriaPrima`
+- **BUG-09**: `RegisterSerializer` con `validate_password()` (aplica `AUTH_PASSWORD_VALIDATORS`) + `min_length=8`
+
+### Seguridad
+- Throttling `ScopedRateThrottle` activo: `auth` 10/min, `register` 5/min, `refresh` 20/min, `payment` 30/min
+- Login/register contratos unificados: `{access, refresh, usuario}` + claim `tipo` en access token
+- `CustomTokenObtainPairSerializer` valida `usuario.activo` y `estado='activo'`
+- `FormulaProductoViewSet` con `permission_classes = [IsFabril]`
+
+### Tests
+- Suite completa: **22/22 OK** (`core.tests` + `tests_api`) con SQLite in-memory (`--settings=config.settings_test`)
+- 4 tests nuevos: login rechaza inactivo/bloqueado, registro password débil, throttle (manual)
+
+### Documentación
+- `docs/08-ROADMAP.md`: Todos los bugs backend marcados ✅ Corregido
+- `docs/05-SECURITY.md`: Actualizado con estado real
+
+---
+
 ## [No publicado] - 2026-12-03
 
 ### Documentación
