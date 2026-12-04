@@ -1,5 +1,6 @@
 from core.permissions import IsFabril
 from django.db import transaction
+from decimal import Decimal
 from inventario.models import MovimientoStock, StockMateriaPrima
 from rest_framework import status, viewsets
 from rest_framework.response import Response
@@ -10,6 +11,7 @@ from .serializers import (
     CompraMateriaPrimaSerializer,
     DetalleCompraSerializer,
     ProveedorSerializer,
+    RegistrarCompraInputSerializer,
 )
 
 
@@ -36,7 +38,10 @@ class RegistrarCompraView(APIView):
 
     @transaction.atomic
     def post(self, request):
-        data = request.data
+        # Validar entrada con serializer (BUG-05: evita KeyError -> 500)
+        serializer = RegistrarCompraInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
 
         compra = CompraMateriaPrima.objects.create(
             id_proveedor_id=data["id_proveedor"],
@@ -44,7 +49,7 @@ class RegistrarCompraView(APIView):
             tipo_factura=data.get("tipo_factura", "factura"),
         )
 
-        total = 0
+        total = Decimal("0")
         for item in data["detalles"]:
             detalle = DetalleCompra.objects.create(
                 id_compra=compra,
@@ -54,10 +59,15 @@ class RegistrarCompraView(APIView):
                 lote=item.get("lote", ""),
                 observaciones=item.get("observaciones", ""),
             )
-            total += float(detalle.subtotal)
+            # BUG-06: usar Decimal, no float
+            total += detalle.subtotal
 
-            stock = StockMateriaPrima.objects.get(id_insumo=item["id_insumo"])
-            anterior = float(stock.cantidad_disponible)
+            # BUG-07: get_or_create en vez de get (evita DoesNotExist -> 500)
+            stock, _ = StockMateriaPrima.objects.get_or_create(
+                id_insumo_id=item["id_insumo"],
+                defaults={"cantidad_disponible": Decimal("0")},
+            )
+            anterior = stock.cantidad_disponible
             stock.cantidad_disponible += item["cantidad"]
             stock.save()
 
@@ -67,7 +77,7 @@ class RegistrarCompraView(APIView):
                 motivo="compra",
                 cantidad=item["cantidad"],
                 stock_anterior=anterior,
-                stock_nuevo=float(stock.cantidad_disponible),
+                stock_nuevo=stock.cantidad_disponible,
                 referencia_id=compra.id_compra,
                 referencia_tabla="compra_materia_prima",
             )
@@ -79,7 +89,7 @@ class RegistrarCompraView(APIView):
         return Response(
             {
                 "message": "Compra registrada",
-                "data": {"id_compra": compra.id_compra, "total": total},
+                "data": {"id_compra": compra.id_compra, "total": str(total)},
             },
             status=status.HTTP_201_CREATED,
         )

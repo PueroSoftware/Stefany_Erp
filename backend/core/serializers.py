@@ -1,11 +1,41 @@
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from django.contrib.auth.password_validation import validate_password
 from .models import ObjectStorage, Usuario
 
 
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    """Login que valida cuenta activa + devuelve usuario + claim 'tipo' en access token."""
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        user = self.user
+
+        # Validar que la cuenta esté activa
+        if not user.activo or user.estado != "activo":
+            raise serializers.ValidationError("Cuenta deshabilitada")
+
+        # Añadir usuario completo a la respuesta
+        data["usuario"] = UsuarioSerializer(user).data
+
+        # Claim 'tipo' en el access token (para que el frontend no necesite /me/)
+        refresh = self.get_token(user)
+        data["access"] = str(refresh.access_token)
+        data["refresh"] = str(refresh)
+
+        return data
+
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token["tipo"] = user.tipo
+        return token
+
+
 class UsuarioSerializer(serializers.ModelSerializer):
+    """Serializer completo para retrieve/me (incluye PII)."""
     class Meta:
         model = Usuario
-        # ⚠️ Enumeramos campos explícitamente para NO exponer el hash de la contraseña
         fields = [
             "id_usuario",
             "nombre",
@@ -21,9 +51,25 @@ class UsuarioSerializer(serializers.ModelSerializer):
         ]
 
 
+class UsuarioListSerializer(serializers.ModelSerializer):
+    """Serializer para listado (S-14: sin PII sensible)."""
+    class Meta:
+        model = Usuario
+        fields = [
+            "id_usuario",
+            "nombre",
+            "apellido",
+            "correo",
+            "tipo",
+            "estado",
+            "activo",
+            "fecha_registro",
+        ]
+
+
 class RegisterSerializer(serializers.ModelSerializer):
     # write_only = se recibe para crear, pero nunca se devuelve en la respuesta
-    password = serializers.CharField(write_only=True)
+    password = serializers.CharField(write_only=True, min_length=8)
 
     class Meta:
         model = Usuario
@@ -34,10 +80,14 @@ class RegisterSerializer(serializers.ModelSerializer):
         read_only_fields = ("tipo",)
 
     def create(self, validated_data):
+        # Validar password contra AUTH_PASSWORD_VALIDATORS de Django
+        password = validated_data["password"]
+        validate_password(password)  # Lanza ValidationError si no cumple
+
         # create_user hashea la contraseña (set_password internamente)
         usuario = Usuario.objects.create_user(
             correo=validated_data["correo"],
-            password=validated_data["password"],
+            password=password,
             nombre=validated_data["nombre"],
             apellido=validated_data.get("apellido", ""),
             telefono=validated_data.get("telefono", ""),

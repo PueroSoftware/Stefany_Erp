@@ -44,6 +44,7 @@ class ProductoTerminadoViewSet(viewsets.ModelViewSet):
 class FormulaProductoViewSet(viewsets.ModelViewSet):
     queryset = FormulaProducto.objects.all()
     serializer_class = FormulaProductoSerializer
+    permission_classes = [IsFabril]
 
 
 class AromaViewSet(viewsets.ModelViewSet):

@@ -1,6 +1,7 @@
 from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import F
 from core.permissions import IsOwnerOrFabril
 from .models import (
     Pedido,
@@ -11,6 +12,7 @@ from .models import (
     Envio,
     HistorialNavegacion,
 )
+from produccion.models import ProductoTerminado
 from .serializers import (
     PedidoSerializer,
     CarritoSerializer,
@@ -52,8 +54,14 @@ class PedidoViewSet(viewsets.ModelViewSet):
         if nuevo_estado == "confirmado" and not instance.stock_descontado:
             with transaction.atomic():
                 pedido = serializer.save()
-                for item in pedido.carrito.all():
-                    prod = item.id_producto
+                # BUG-08: select_for_update para evitar race condition
+                items = pedido.carrito.select_related("id_producto").all()
+                for item in items:
+                    prod = ProductoTerminado.objects.select_for_update().get(pk=item.id_producto.pk)
+                    if prod.stock_disponible < item.cantidad:
+                        raise PermissionDenied(
+                            f"Stock insuficiente para {prod.nombre}: disponible {prod.stock_disponible}, solicitado {item.cantidad}"
+                        )
                     prod.stock_disponible -= item.cantidad
                     prod.save()
                 pedido.stock_descontado = True
@@ -106,8 +114,13 @@ class VentaViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             venta = serializer.save()
             if not venta.id_pedido.stock_descontado:
-                for item in venta.id_pedido.carrito.all():
-                    prod = item.id_producto
+                items = venta.id_pedido.carrito.select_related("id_producto").all()
+                for item in items:
+                    prod = ProductoTerminado.objects.select_for_update().get(pk=item.id_producto.pk)
+                    if prod.stock_disponible < item.cantidad:
+                        raise PermissionDenied(
+                            f"Stock insuficiente para {prod.nombre}: disponible {prod.stock_disponible}, solicitado {item.cantidad}"
+                        )
                     prod.stock_disponible -= item.cantidad
                     prod.save()
                 venta.id_pedido.stock_descontado = True

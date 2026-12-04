@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from decimal import Decimal
 from .models import Proveedor, CompraMateriaPrima, DetalleCompra
 
 
@@ -18,3 +19,25 @@ class DetalleCompraSerializer(serializers.ModelSerializer):
     class Meta:
         model = DetalleCompra
         fields = "__all__"
+
+
+class DetalleCompraInputSerializer(serializers.Serializer):
+    """Serializer para cada línea de detalle en RegistrarCompraView."""
+    id_insumo = serializers.IntegerField()
+    cantidad = serializers.IntegerField(min_value=1)
+    precio_unitario = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
+    lote = serializers.CharField(required=False, allow_blank=True, default="")
+    observaciones = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class RegistrarCompraInputSerializer(serializers.Serializer):
+    """Serializer de entrada para RegistrarCompraView - valida todo el payload."""
+    id_proveedor = serializers.IntegerField()
+    numero_factura = serializers.CharField(max_length=50)
+    tipo_factura = serializers.CharField(max_length=20, default="factura")
+    detalles = DetalleCompraInputSerializer(many=True)
+
+    def validate_detalles(self, value):
+        if not value:
+            raise serializers.ValidationError("Debe incluir al menos un detalle.")
+        return value

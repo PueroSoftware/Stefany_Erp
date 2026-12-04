@@ -1,4 +1,5 @@
 from rest_framework.permissions import SAFE_METHODS, BasePermission
+from django.core.exceptions import ObjectDoesNotExist
 
 
 class IsFabril(BasePermission):
@@ -39,12 +40,16 @@ class IsOwnerOrFabril(BasePermission):
 
     def _owner_id(self, obj):
         # Resuelve el dueño según la estructura de cada modelo de ventas
-        if getattr(obj, "id_usuario_id", None):
-            return obj.id_usuario_id
-        if getattr(obj, "id_pedido", None) is not None:
-            return obj.id_pedido.id_usuario_id
-        if getattr(obj, "id_venta", None) is not None:
-            return obj.id_venta.id_pedido.id_usuario_id
+        # Versión defensiva: evita AttributeError/ObjectDoesNotExist en FKs rotas
+        try:
+            if getattr(obj, "id_usuario_id", None):
+                return obj.id_usuario_id
+            if getattr(obj, "id_pedido_id", None):
+                return obj.id_pedido.id_usuario_id
+            if getattr(obj, "id_venta_id", None):
+                return obj.id_venta.id_pedido.id_usuario_id
+        except (AttributeError, ObjectDoesNotExist):
+            pass
         return None
 
     def has_object_permission(self, request, view, obj):

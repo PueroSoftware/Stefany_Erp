@@ -130,7 +130,9 @@ class AuthTests(TestCase):
             {"nombre": "Ana", "correo": "ana@tiendasoap.com", "password": "secreta123", "tipo": "cliente"},
         )
         self.assertEqual(registro.status_code, status.HTTP_201_CREATED)
-        self.assertIn("token", registro.data)
+        self.assertIn("access", registro.data)
+        self.assertIn("refresh", registro.data)
+        self.assertIn("usuario", registro.data)
 
         login = self.client.post(
             "/api/auth/login/",
@@ -138,6 +140,40 @@ class AuthTests(TestCase):
         )
         self.assertEqual(login.status_code, status.HTTP_200_OK)
         self.assertIn("access", login.data)
+        # Nuevo contrato: login devuelve usuario completo
+        self.assertIn("usuario", login.data)
+        self.assertEqual(login.data["usuario"]["correo"], "ana@tiendasoap.com")
+        self.assertEqual(login.data["usuario"]["tipo"], "cliente")
+
+    def test_login_rechaza_usuario_inactivo(self):
+        Usuario.objects.create_user(
+            correo="inactivo@tiendasoap.com",
+            password="secreta123",
+            nombre="Inactivo",
+            tipo="cliente",
+            activo=False,  # cuenta deshabilitada
+        )
+        login = self.client.post(
+            "/api/auth/login/",
+            {"correo": "inactivo@tiendasoap.com", "password": "secreta123"},
+        )
+        self.assertEqual(login.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("Cuenta deshabilitada", str(login.data))
+
+    def test_login_rechaza_usuario_bloqueado(self):
+        Usuario.objects.create_user(
+            correo="bloqueado@tiendasoap.com",
+            password="secreta123",
+            nombre="Bloqueado",
+            tipo="cliente",
+            estado="bloqueado",  # cuenta bloqueada
+        )
+        login = self.client.post(
+            "/api/auth/login/",
+            {"correo": "bloqueado@tiendasoap.com", "password": "secreta123"},
+        )
+        self.assertEqual(login.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("Cuenta deshabilitada", str(login.data))
 
     def test_no_puedo_escalar_a_fabril_por_me(self):
         usuario = Usuario.objects.create_user(
