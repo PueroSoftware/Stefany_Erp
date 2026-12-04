@@ -7,7 +7,7 @@ from produccion.models import ProductoTerminado
 
 class Pedido(models.Model):
     id_pedido = models.AutoField(primary_key=True)
-    numero_pedido = models.CharField(max_length=20, default="", unique=True)
+    numero_pedido = models.CharField(max_length=20, unique=True, editable=False)
     id_usuario = models.ForeignKey(
         Usuario,
         on_delete=models.RESTRICT,
@@ -15,6 +15,25 @@ class Pedido(models.Model):
         related_name="pedidos",
     )
     fecha_pedido = models.DateTimeField(default=timezone.now)
+
+    def save(self, *args, **kwargs):
+        if not self.numero_pedido:
+            # Generar número: PED-YYYYMMDD-XXXX (19 chars)
+            hoy = timezone.now().strftime("%Y%m%d")
+            # Buscar el último pedido del día para obtener secuencial
+            ultimo = Pedido.objects.filter(
+                numero_pedido__startswith=f"PED-{hoy}-"
+            ).order_by("-id_pedido").first()
+            if ultimo:
+                # Extraer el secuencial y sumar 1
+                try:
+                    seq = int(ultimo.numero_pedido.split("-")[-1]) + 1
+                except (ValueError, IndexError):
+                    seq = 1
+            else:
+                seq = 1
+            self.numero_pedido = f"PED-{hoy}-{seq:04d}"
+        super().save(*args, **kwargs)
     estado = models.CharField(
         max_length=20,
         choices=[

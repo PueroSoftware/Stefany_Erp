@@ -39,9 +39,16 @@ class PedidoViewSet(viewsets.ModelViewSet):
         serializer.save(id_usuario=self.request.user)
 
     # A3: al confirmar el pedido descontamos stock_disponible (una sola vez)
+    # Solo usuario fabril puede cambiar estado
     def perform_update(self, serializer):
         instance = self.get_object()
         nuevo_estado = serializer.validated_data.get("estado", instance.estado)
+
+        # Cliente NO puede cambiar estado; solo fabril
+        if nuevo_estado != instance.estado:
+            if getattr(self.request.user, "tipo", None) != "fabril":
+                raise PermissionDenied("Solo personal fabril puede cambiar el estado del pedido")
+
         if nuevo_estado == "confirmado" and not instance.stock_descontado:
             with transaction.atomic():
                 pedido = serializer.save()
@@ -71,7 +78,12 @@ class CarritoViewSet(viewsets.ModelViewSet):
         pedido = serializer.validated_data.get("id_pedido")
         if pedido.id_usuario_id != self.request.user.id_usuario:
             raise PermissionDenied("No puedes crear sobre un pedido ajeno")
-        serializer.save()
+        # Precio SIEMPRE desde BD (ignora lo que mande el cliente).
+        producto = serializer.validated_data.get("id_producto")
+        serializer.save(
+            precio_unitario=producto.precio_venta,
+            descuento_unitario=0,
+        )
 
 
 class VentaViewSet(viewsets.ModelViewSet):

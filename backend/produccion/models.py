@@ -149,7 +149,7 @@ class FormulaProducto(models.Model):
 
 class OrdenProduccion(models.Model):
     id_orden = models.AutoField(primary_key=True)
-    numero_orden = models.CharField(max_length=20, default="", unique=True)
+    numero_orden = models.CharField(max_length=20, unique=True, editable=False)
     id_producto = models.ForeignKey(
         ProductoTerminado,
         on_delete=models.CASCADE,
@@ -161,6 +161,23 @@ class OrdenProduccion(models.Model):
     fecha_programada = models.DateField(default=date.today)
     fecha_inicio = models.DateTimeField(default=timezone.now)
     fecha_fin = models.DateTimeField(default=timezone.now)
+
+    def save(self, *args, **kwargs):
+        if not self.numero_orden:
+            # Generar número: ORD-YYYYMMDD-XXXX (19 chars)
+            hoy = timezone.now().strftime("%Y%m%d")
+            ultimo = OrdenProduccion.objects.filter(
+                numero_orden__startswith=f"ORD-{hoy}-"
+            ).order_by("-id_orden").first()
+            if ultimo:
+                try:
+                    seq = int(ultimo.numero_orden.split("-")[-1]) + 1
+                except (ValueError, IndexError):
+                    seq = 1
+            else:
+                seq = 1
+            self.numero_orden = f"ORD-{hoy}-{seq:04d}"
+        super().save(*args, **kwargs)
     estado = models.CharField(
         max_length=20,
         choices=[

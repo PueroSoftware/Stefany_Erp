@@ -17,34 +17,60 @@
 
 ---
 
-## 2. Backlog Detallado
+## 2. Backlog Detallado — **Estado real verificado en código (2026-12-03)**
 
-### 🔴 CRÍTICA (6) — Bloquean producción
+> **Nota:** La columna "Estado" refleja el código **real en disco**, no lo que dice la documentación anterior. Varios items marcados como "mitigado" en frontend siguen rotos en backend.
 
-| ID | Área | Tipo | Descripción | Evidencia | Estado |
-|----|------|------|-------------|-----------|--------|
-| **P-01** | Backend | Bug contrato | **Login no devuelve `usuario`** — `TokenObtainPairView` estándar devuelve `{access, refresh}`. Frontend hace `data.usuario.tipo` → `undefined`. | `core/auth_urls.py` + `ContextoAuth.tsx` | 🟡 **Frontend mitigado** (normalizador + `fetchMe()` fallback) |
-| **P-02** | Backend | Bug contrato | **Register devuelve claves distintas** — Backend: `{message, token, usuario}`. Frontend espera `{access, refresh, usuario}` → `setTokens(undefined, undefined)`. | `core/views.py:RegisterView` + `auth.ts` | 🟡 **Frontend mitigado** (`normalizarSesion` tolerante) |
-| **P-03** | Frontend | Bug contrato | **Refresh guarda `undefined`** — `api.ts:32` usa `data.refresh` (no existe). Backend `ROTATE_REFRESH_TOKENS=False`. | `servicio/api.ts:32` + `settings.py` | ✅ **Corregido** (instancia `refresco` + `if (data.refresh)`) |
-| **P-04** | Frontend | Bug paginación | **Catalogo asigna respuesta paginada a FlatList** — `Catalogo.tsx:21` hace `setItems(data)` pero DRF devuelve `{count, results:[]}`. | `pantallas/Catalogo.tsx:21-22` | 🔴 Abierto (Sprint 1) |
-| **S-01** | Backend | Seguridad | **Escalada via `PUT /api/auth/me/`** — `UsuarioSerializer` incluye `tipo, estado, activo`. Cliente puede `{"tipo":"fabril"}`. | `core/views.py:MeView.put` + `serializers.py` | 🔴 Abierto |
-| **S-02** | Backend | Seguridad | **Auto-registro como `fabril`** — `RegisterSerializer.fields` incluye `'tipo'`. Cualquiera se registra admin. | `core/serializers.py:RegisterSerializer` | 🟡 **Frontend preparado** (`tipo?` opcional en `RegisterPayload`) |
+### 🔴 CRÍTICA (11) — Bloquean producción / Escalada de privilegios
+
+| ID | Área | Tipo | Descripción | Evidencia | Estado real |
+|----|------|------|-------------|-----------|-------------|
+| **S-01** | Backend | Seguridad | **Escalada via `PUT /api/auth/me/`** — `MeView.put` usa `UsuarioSerializer` con `tipo, estado, activo`. Cliente envía `{"tipo":"fabril"}` → 200 OK, es admin. | `core/views.py:27-32` + `serializers.py:9-21` | ✅ **Corregido 2026-12-03** (PerfilSerializer + test) |
+| **S-02** | Backend | Seguridad | **Auto-registro como `fabril`** — `RegisterSerializer.fields` incluye `'tipo'`. Cualquiera POSTea `{"tipo":"fabril"}` → 201 Created con rol admin. | `core/serializers.py:30,40` | ✅ **Corregido 2026-12-03** (read_only_fields + hardcode 'cliente' + test) |
+| **S-03** | Backend | Seguridad | **`FormulaProductoViewSet` sin permisos** — Hereda `IsAuthenticatedOrReadOnly`. Cliente autenticado puede CRUD fórmulas. | `produccion/views.py:44` | 🔴 **Abierto — P1** |
+| **S-04** | Backend | Seguridad | **Usuarios bloqueados loguean** — `TokenObtainPairView` no valida `usuario.activo` ni `estado='activo'`. | `core/auth_urls.py` + modelo | 🔴 **Abierto — P1** |
+| **S-05** | Backend | Seguridad | **Sin throttling en auth** — `REST_FRAMEWORK` sin `DEFAULT_THROTTLE_CLASSES`. Fuerza bruta libre. | `config/settings.py` | 🔴 **Abierto — P1** |
+| **P-01** | Backend | Bug contrato | **Login no devuelve `usuario`** — `TokenObtainPairView` estándar: `{access, refresh}`. Frontend usa fallback `fetchMe()`. | `core/auth_urls.py` | 🔴 **Abierto (backend)** — frontend tiene workaround |
+| **P-02** | Backend | Bug contrato | **Register devuelve contrato distinto** — `{message, token, usuario}` vs `{access, refresh, usuario}` del login. | `core/views.py:44-50` | 🔴 **Abierto (backend)** — frontend tiene workaround |
+| **P-06** | Backend | Contrato | **Login custom necesario** — `CustomTokenObtainPairSerializer` que devuelva `usuario` + valide `activo/estado`. | `core/serializers.py` + `auth_urls.py` | 🔴 **Abierto** |
+| **BUG-01** | Backend | Integridad | **`numero_pedido` unique con `default=""` y nadie lo genera** — El 2º pedido falla `IntegrityError`. | `ventas/models.py:10` + `views.py:37-39` | ✅ **Corregido 2026-12-03** (save() genera PED-YYYYMMDD-XXXX + migración) |
+| **BUG-02** | Backend | Integridad | **`numero_orden` unique con `default=""`** — Igual que BUG-01 en producción. | `produccion/models.py:152` | ✅ **Corregido 2026-12-03** (save() genera ORD-YYYYMMDD-XXXX + migración) |
+| **BUG-03** | Backend | Dinero | **`PagoSerializer` con `fields="__all__"`** — Cliente puede `POST {estado:"pagado"}` sin pagar. | `ventas/serializers.py:39-42` | ✅ **Corregido 2026-12-03** (campos explícitos + read_only estado/fecha_pago) |
 
 ---
 
-### 🟠 ALTA (8) — Rompen contrato / exponen datos
+### 🟠 ALTA (12) — Rompen contrato / exponen datos / permiten fraude
 
-| ID | Área | Tipo | Descripción | Evidencia | Estado |
-|----|----------|------|-------------|-----------|--------|
-| **P-05** | Frontend | Config | **`BASE_URL` hardcodeada `10.0.2.2`** — Solo emulador Android. Web/iOS fallan. Variable `EXPO_PUBLIC_API_URL` ignorada. | `servicio/api.ts:4` | ✅ **Corregido** (`Platform.select` + `EXPO_PUBLIC_API_URL`) |
-| **P-06** | Backend | Contrato | **Login custom necesario** — Crear `CustomTokenObtainPairSerializer` que añada `usuario` (y valide cuenta activa). | `core/views.py` / `serializers.py` | 🔴 Abierto |
-| **P-07** | Frontend | Funcionalidad | **Carrito real con Zustand** — Hoy `items = []` hardcodeado. Persistencia + acciones add/remove/update. | `pantallas/Carrito.tsx` | 🔴 Abierto (Sprint 1) |
-| **P-08** | Frontend | Funcionalidad | **Checkout crea pedido + carrito** — `POST /ventas/pedidos/` y `/ventas/carritos/`. Recalculo precios en servidor. | `pantallas/Checkout.tsx` | 🔴 Abierto (Sprint 1) |
-| **P-09** | Frontend | Funcionalidad | **Confirmacion e Historial placeholders** — Mostrar nº pedido real / listar `/pedidos/?usuario=X`. | `Confirmacion.tsx`, `Historial.tsx` | 🔴 Abierto (Sprint 1) |
-| **P-10** | Frontend | Arquitectura | **React Query + Zustand sin usar** — Instalados, 0 imports. No hay cache ni loading/error states uniformes. | `package.json` | 🔴 Abierto (Sprint 1) |
-| **S-03** | Backend | Seguridad | **`FormulaProductoViewSet` sin permisos** — Hereda `IsAuthenticatedOrReadOnly`. Cliente puede CRUD fórmulas. | `produccion/views.py:44` | 🔴 Abierto |
-| **S-04** | Backend | Seguridad | **Usuarios bloqueados loguean** — `estado`/`activo` no validados en `TokenObtainPairView`. | `core/models.py` + login serializer | 🔴 Abierto |
-| **S-05** | Backend | Seguridad | **Sin throttling en auth** — `REST_FRAMEWORK` sin `DEFAULT_THROTTLE_CLASSES`. Fuerza bruta libre. | `config/settings.py` | 🔴 Abierto |
+| ID | Área | Tipo | Descripción | Evidencia | Estado real |
+|----|----------|------|-------------|-----------|-------------|
+| **P-04** | Frontend | Bug paginación | **Catalogo asigna respuesta paginada a FlatList** — `setItems(data)` pero DRF devuelve `{count, results:[]}`. | `pantallas/Catalogo.tsx:21-22` | 🔴 Abierto |
+| **P-07** | Frontend | Funcionalidad | **Carrito real con Zustand** — `items = []` hardcodeado. Sin persistencia ni acciones. | `pantallas/Carrito.tsx` | 🔴 Abierto |
+| **P-08** | Frontend | Funcionalidad | **Checkout crea pedido + carrito** — `POST /ventas/pedidos/` + `/ventas/carritos/`. Recalculo en servidor. | `pantallas/Checkout.tsx` | 🔴 Abierto |
+| **P-09** | Frontend | Funcionalidad | **Confirmacion e Historial placeholders** — Sin nº pedido real ni listado `/pedidos/`. | `Confirmacion.tsx`, `Historial.tsx` | 🔴 Abierto |
+| **P-10** | Frontend | Arquitectura | **React Query + Zustand sin usar** — 0 imports. Sin cache/loading/error uniformes. | `package.json` | 🔴 Abierto |
+| **BUG-04** | Backend | Seguridad | **`PedidoSerializer` con `fields="__all__"`** — Cliente escribe `estado, total, subtotal, stock_descontado`. | `ventas/serializers.py:13-18` | ✅ **Corregido 2026-12-03** (campos explícitos + read_only estado/total/...) |
+| **BUG-05** | Backend | Validación | **`RegistrarCompraView` usa `data["..."]` directo** — `KeyError` → 500 en vez de 400. | `compras/views.py:41-45` | 🔴 **Abierto** |
+| **BUG-06** | Backend | Dinero | **Total compra con `float()`** — `float(detalle.subtotal)` → errores redondeo. Usar `Decimal`. | `compras/views.py:57,75` | 🔴 **Abierto** |
+| **BUG-07** | Backend | Concurrencia | **StockMateriaPrima.get() sin `get_or_create`** — `DoesNotExist` → 500 si no existe stock. | `compras/views.py:59` | 🔴 **Abierto** |
+| **BUG-08** | Backend | Concurrencia | **Descuento stock sin `select_for_update` ni validación** — Race condition sobrevenda, stock negativo. | `ventas/views.py:42-55, 94-102` | 🔴 **Abierto** |
+| **BUG-09** | Backend | Contrato | **`RegisterSerializer` sin validadores password** — `AUTH_PASSWORD_VALIDATORS` no aplicados. | `core/serializers.py:24-42` | 🔴 **Abierto** |
+| **BUG-10** | Backend | Catálogo | **`ProductoTerminado` sin relación a imagen** — Catálogo no puede mostrar imagen real. | `produccion/models.py:48-99` | 🔴 **Abierto** |
+| **BUG-11** | Backend | Contrato | **`CarritoSerializer` con `fields="__all__"`** — Cliente puede escribir `precio_unitario`. | `ventas/serializers.py:21-25` | ✅ **Corregido 2026-12-03** (precio_unitario/descuento_unitario read_only + viewset setea precio de BD) |
+
+---
+
+### 🟡 MEDIA (8) — Robustez y buenas prácticas
+
+| ID | Área | Tipo | Descripción | Evidencia | Estado real |
+|----|------|------|-------------|-----------|-------------|
+| **P-15** | Frontend | UI | **Componentes compartidos sin usar** — `Header, Card, Button, Input, Chips` 0 imports. | `componentes/index.tsx` | 🟡 Parcial |
+| **P-16** | Backend | Funcionalidad BD | **Pendientes BD según README** — wishlist, reseñas, cupones, notificaciones, triggers. | `database/Erp_TiendaSoap.sql` | 🟡 Parcial |
+| **P-17** | Infra | CI/CD | **Pipeline GitLab solo SAST** — No ejecuta tests Django (10 tests). | `.gitlab-ci.yml` | 🟡 Parcial |
+| **S-06** | Auth | Seguridad | **Logout solo local** — No blacklist server-side. Refresh robado válido 7 días. | `auth.ts:logout` + `settings.py` | 🟡 Parcial |
+| **S-07** | Frontend | Seguridad | **Tokens en `AsyncStorage`** — Web = `localStorage` (XSS). Usar `expo-secure-store`. | `servicio/api.ts` | 🟡 Parcial |
+| **S-11** | Docs | Seguridad | **Credenciales en `.md` versionados** — `datos_sql.md:12` (`admin123`), `MemoriaEngram.md:74`. **Redactado en docs 2026-12-03**. Pendiente: rotar en proveedores + `git filter-repo` purge historial. | `git log --all --oneline -- datos_sql.md` | 🟡 **Docs redactado / Acción pendiente** |
+| **S-15** | Backend | Seguridad | **`IsOwnerOrFabril` encadenamiento inseguro** — `obj.id_pedido.id_usuario_id` sin `try/except` → 500. | `core/permissions.py:40-53` | 🟡 Parcial |
+| **BUG-11** | Backend | Contrato | **`CarritoSerializer` con `fields="__all__"`** — Cliente puede escribir `precio_unitario`. | `ventas/serializers.py:21-25` | 🔴 Abierto |
 
 ---
 

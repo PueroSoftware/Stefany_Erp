@@ -11,6 +11,10 @@ Motivo:
   `python manage.py test core --settings=config.settings_test`
 """
 
+import os
+# SECRET_KEY de test ANTES de importar settings (evita KeyError en producción)
+os.environ.setdefault("SECRET_KEY", "test-only-secret-key-for-testing")
+
 from .settings import *  # noqa: F401,F403  — hereda TODO (JWT, DRF, permisos…)
 
 # Reemplaza Postgres por SQLite en memoria para test (rápido y sin cluster).

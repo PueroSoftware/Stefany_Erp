@@ -28,6 +28,10 @@ class RegisterSerializer(serializers.ModelSerializer):
     class Meta:
         model = Usuario
         fields = ["nombre", "apellido", "correo", "password", "telefono", "tipo"]
+        # 'tipo' se DEVUELVE en la respuesta(el frontend lo usa para navegar),
+        # pero si el clinete lo envia en el POST, DRF lo ignora
+        # la autorizacion la decide el servidot,nunca el body de la peticoion
+        read_only_fields = ("tipo",)
 
     def create(self, validated_data):
         # create_user hashea la contraseña (set_password internamente)
@@ -37,9 +41,21 @@ class RegisterSerializer(serializers.ModelSerializer):
             nombre=validated_data["nombre"],
             apellido=validated_data.get("apellido", ""),
             telefono=validated_data.get("telefono", ""),
-            tipo=validated_data.get("tipo", "cliente"),
+            # Rol FIJO: todo auto-registro nace como cliente.
+            # Aunque el body traiga {"tipo": "fabril"}, aqu� no llega:
+            # `read_only_fields` lo elimin� de validated_data.
+            tipo="cliente",
         )
         return usuario
+
+
+class PerfilSerializer(serializers.ModelSerializer):
+    """Campos que el usuario PUEDE editar en PUT /auth/me/.
+    tipo/estado/activo/is_staff quedan fuera: los controla el servidor."""
+
+    class Meta:
+        model = Usuario
+        fields = ["nombre", "apellido", "telefono", "direccion", "ciudad"]
 
 
 class ObjectStorageSerializer(serializers.ModelSerializer):

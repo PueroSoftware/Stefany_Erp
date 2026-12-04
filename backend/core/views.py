@@ -6,7 +6,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.tokens import RefreshToken
 from core.permissions import IsFabril, IsFabrilOrReadOnly
 from .models import ObjectStorage, Usuario
-from .serializers import ObjectStorageSerializer, UsuarioSerializer, RegisterSerializer
+from .serializers import (
+    ObjectStorageSerializer,
+    PerfilSerializer,
+    RegisterSerializer,
+    UsuarioSerializer,
+)
 
 
 class UsuarioViewSet(viewsets.ModelViewSet):
@@ -25,11 +30,12 @@ class MeView(APIView):
         return Response(serializer.data)
 
     def put(self, request):
-        # Permite actualizar sus propios datos (nombre, dirección, etc.)
-        serializer = UsuarioSerializer(request.user, data=request.data, partial=True)
+        # Solo campos de perfil: tipo/estado/activo NO se pueden cambiar aquí.
+        serializer = PerfilSerializer(request.user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
-        return Response(serializer.data)
+        # Devolvemos el usuario completo (mismo contrato que GET /auth/me/).
+        return Response(UsuarioSerializer(request.user).data)
 
 
 class RegisterView(APIView):

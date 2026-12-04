@@ -9,7 +9,7 @@ Nombre de la Base de Datos: TiendaSoap
 
 Usuario principal: postgres (propietario por defecto de las 23 tablas)
 
-Usuario alternativo: admin (clave admin123, configurado previamente)
+Usuario alternativo: admin (clave **<redactado>**, rotada tras detectar fuga en Git)
 
 
 Formas de Ingresar

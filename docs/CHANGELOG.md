@@ -7,6 +7,32 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ---
 
+## [No publicado] - 2026-12-03
+
+### Documentación
+- **Auditoría real de bugs en código** — Verificados 22 issues (11 seguridad S-01..S-08 + 11 funcionales BUG-01..BUG-11) contra archivos reales, no contra docs anteriores
+- `docs/08-ROADMAP.md`: Tabla de backlog reescrita con **estado real** (quitados "Frontend mitigado" falsos, añadidos BUG-01..BUG-11)
+- `docs/05-SECURITY.md`: 3 hallazgos **nuevos críticos** añadidos (S-06 FormulaProducto, S-07 serializers fraude, S-08 numeración) + renumeración S-09..S-18 + plan de sprints actualizado + checklist hardening por sprints
+
+### Seguridad (nuevos hallazgos confirmados en código)
+- **S-06 ALTA**: `FormulaProductoViewSet` sin permisos → cliente CRUD fórmulas
+- **S-07 ALTA**: `PedidoSerializer`/`PagoSerializer`/`CarritoSerializer` con `fields="__all__"` → fraude total (escribir `estado=confirmado`, `total=0.01`, `pagado` sin pagar)
+- **S-08 ALTA**: `numero_pedido`/`numero_orden` unique con `default=""` → 2º pedido falla IntegrityError
+
+### Corregido (Sprint 0 — P0)
+- **S-01**: Escalada vía `PUT /auth/me/` → `PerfilSerializer` (solo `nombre, apellido, telefono, direccion, ciudad`) + test regresión
+- **S-02**: Auto-registro como `fabril` → `RegisterSerializer.read_only_fields=("tipo",)` + hardcode `tipo="cliente"` + test regresión
+- **S-07** (ex-BUG-03, BUG-04, BUG-11): Serializers `Pedido`, `Pago`, `Carrito` con campos explícitos + `read_only_fields` en dinero/estado/precio
+- **S-08** (ex-BUG-01, BUG-02): `numero_pedido` / `numero_orden` generados en `save()` (formato `PED-YYYYMMDD-XXXX`, `ORD-YYYYMMDD-XXXX`) + migraciones
+- **S-09**: `SECRET_KEY` sin fallback en producción (`DEBUG=False` → `KeyError` si falta); tests usan `settings_test.py` con fallback seguro
+- **S-11**: Credenciales filtradas (`admin123`, `DB_PASSWORD`, `R2_SECRET`) **redactadas en docs** (`<redactado>`); pendiente rotación en proveedores + `git filter-repo` purge
+
+### Tests
+- Suite completa: **20/20 OK** (`core.tests` + `tests_api`) con SQLite in-memory (`--settings=config.settings_test`)
+- 5 tests de regresión añadidos: escalada S-01, registro S-02, campos protegidos, precio carrito, pago fraudulento
+
+---
+
 ## [No publicado] - 2026-12-02
 
 ### Añadido

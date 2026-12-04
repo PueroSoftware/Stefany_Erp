@@ -71,7 +71,7 @@ SECRET_KEY=...
 DEBUG=True
 DB_NAME=TiendaSoap
 DB_USER=admin
-DB_PASSWORD=admin123
+DB_PASSWORD=<redactado>  # ROTAR en Postgres antes de usar
 DB_HOST=localhost
 DB_PORT=5432
 ```

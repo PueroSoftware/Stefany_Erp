@@ -6,16 +6,22 @@
 
 ---
 
-## 1. Resumen de Hallazgos
+## 1. Resumen de Hallazgos — **Actualizado 2026-12-03 (verificado en código)**
 
 | Severidad | Cuenta | Estado |
 |-----------|--------|--------|
-| **CRÍTICA** | 2 | 🔴 Abierto |
-| **ALTA** | 3 | 🔴 Abierto |
-| **MEDIA** | 5 | 🟡 Parcial |
-| **BAJA** | 5 | 🟢 Bajo |
+| **CRÍTICA** | 5 (S-01..S-05) | 🔴 Abierto |
+| **ALTA** | 3 (S-06, S-07, S-08) | 🔴 Abierto |
+| **MEDIA** | 4 (S-09..S-12) | 🟡 Parcial |
+| **BAJA** | 3 (S-13..S-15) | 🟢 Bajo |
 
-> **Total:** 15 hallazgos (S-01 a S-15)
+> **Total:** 15 hallazgos de seguridad (S-01 a S-15) + **11 bugs funcionales/integridad** (BUG-01..BUG-11) trackeados en [08-ROADMAP.md](08-ROADMAP.md)
+
+**Cambios vs auditoría original (2026-10-19):**
+- S-01 y S-02 confirmados **CRÍTICOS y abiertos** (no "frontend preparado")
+- S-03, S-04, S-05 confirmados **ALTOS y abiertos**
+- Añadidos **S-06 (FormulaProductoViewSet sin permisos)**, **S-07 (Pedidos/Pagos serializers abiertos)**, **S-08 (numero_pedido/numero_orden sin generar)** como hallazgos de seguridad derivados
+- Los bugs BUG-01..BUG-11 son de integridad/contrato, no puramente seguridad, pero varios permiten fraude (escribir `estado=confirmado`, `total=0.01`, `pagado` sin pagar)
 
 ---
 
@@ -88,7 +94,46 @@
 
 ---
 
-### S-06 — MEDIA: Logout solo local (sin blacklist server-side)
+### S-06 — ALTA: `FormulaProductoViewSet` sin permisos
+
+| Campo | Valor |
+|-------|-------|
+| **OWASP** | A01:2021 – Broken Access Control |
+| **Ubicación** | `backend/produccion/views.py:44` → `class FormulaProductoViewSet` |
+| **Descripción** | No define `permission_classes` → hereda `DEFAULT_PERMISSION_CLASSES = [IsAuthenticatedOrReadOnly]`. **Cualquier cliente autenticado** puede `POST/PUT/DELETE` fórmulas de producción. |
+| **Impacto** | Manipulación de recetas, costos, producción. |
+| **Remediación** | Añadir `permission_classes = [IsFabril]` (solo fabril CRUD) o `[IsFabrilOrReadOnly]` (GET público, escritura fabril). |
+| **Estado** | 🔴 **Abierto — P1** |
+
+---
+
+### S-07 — ALTA: Serializers de dinero/estado con `fields="__all__"` (permite fraude)
+
+| Campo | Valor |
+|-------|-------|
+| **OWASP** | A01:2021 – Broken Access Control / A04:2021 – Insecure Design |
+| **Ubicación** | `backend/ventas/serializers.py:13-18` (`PedidoSerializer`), `backend/ventas/serializers.py:39-42` (`PagoSerializer`), `backend/ventas/serializers.py:21-25` (`CarritoSerializer`) |
+| **Descripción** | `fields="__all__"` expone **todos** los campos del modelo como escribibles. Un cliente puede: `POST /pedidos/ {estado:"confirmado", total:"0.01"}`, `POST /pagos/ {estado:"pagado"}`, `POST /carritos/ {precio_unitario:"0.01"}`. |
+| **Impacto** | Fraude total: pedidos confirmados sin stock, pagados sin pagar, precios manipulados. |
+| **Remediación** | 1. Serializers explícitos con `read_only_fields = ("estado", "total", "subtotal", "iva", "envio", "stock_descontado", "estado_pago", "metodo_pago")`.\n2. `PagoSerializer`: solo `id_pedido`, `metodo_pago`, `referencia`, `monto` escribibles; `estado`, `fecha_pago` read-only.\n3. `CarritoSerializer`: `precio_unitario`, `descuento_unitario` read-only (se toman de BD al crear). |
+| **Estado** | 🔴 **Abierto — P0** |
+
+---
+
+### S-08 — ALTA: `numero_pedido` / `numero_orden` unique con `default=""` sin generar
+
+| Campo | Valor |
+|-------|-------|
+| **OWASP** | A04:2021 – Insecure Design / A09:2021 – Security Logging and Monitoring Failures |
+| **Ubicación** | `backend/ventas/models.py:10` (`numero_pedido`), `backend/produccion/models.py:152` (`numero_orden`) |
+| **Descripción** | Campos `CharField(unique=True, default="")` sin lógica de generación. El 2º `Pedido` o `OrdenProduccion` falla con `IntegrityError` (duplicado `""`). No hay trazabilidad ni correlativo. |
+| **Impacto** | **Bloquea creación de pedidos/ordenes tras el primero**. Error 500 visible al cliente en lugar de 400 explicativo. |
+| **Remediación** | 1. Quitar `default=""`.\n2. Añadir `generate_numero_pedido()` / `generate_numero_orden()` en `save()` o `pre_save` signal (formato: `PED-YYYYMMDD-XXXX`).\n3. Índice único en BD ya existe; validar en serializer `validate_numero_pedido` que no venga en el body. |
+| **Estado** | 🔴 **Abierto — P1** |
+
+---
+
+### S-09 — MEDIA: Logout solo local (sin blacklist server-side)
 
 | Campo | Valor |
 |-------|-------|
@@ -117,7 +162,7 @@
 | Campo | Valor |
 |-------|-------|
 | **OWASP** | A05:2021 – Security Misconfiguration |
-| **Ubicación** | `datos_sql.md:12` → `admin / admin123`\n`MemoriaEngram.md:74` → `DB_PASSWORD=admin123`\n`MemoriaEngram_backup.md:121` → `R2_SECRET_ACCESS_KEY` |
+| **Ubicación** | `datos_sql.md:12` → `admin / <redactado>`\n`MemoriaEngram.md:74` → `DB_PASSWORD=<redactado>`\n`MemoriaEngram_backup.md:121` → `R2_SECRET_ACCESS_KEY=<redactado>` |
 | **Descripción** | Archivos `.md` trackeados en Git exponen credenciales reales de BD y R2. |
 | **Impacto** | Cualquiera con acceso al repo (público en GitLab/GitHub) tiene credenciales. |
 | **Remediación** | 1. **Rotar YA:** cambiar `DB_PASSWORD` en PostgreSQL, regenerar keys R2 en Cloudflare.\n2. `git filter-repo --path datos_sql.md --path MemoriaEngram.md --path MemoriaEngram_backup.md --invert-paths` (purgar historial).\n3. Nunca commitear `.env` ni secretos en `.md`. Usar `.env.example` solo plantillas. |
@@ -209,39 +254,55 @@
 
 ---
 
-## 3. Plan de Remediación Priorizado
+## 3. Plan de Remediación Priorizado — **Actualizado con nueva numeración S-01..S-18**
 
 | Sprint | Hallazgos | Esfuerzo |
 |--------|-----------|----------|
-| **Sprint 0 (Hoy)** | S-08 (rotar credenciales + purge git), S-01, S-02, S-09 | 4h |
-| **Sprint 1** | S-03, S-04, S-05, S-10, S-11 | 8h |
-| **Sprint 2** | S-06, S-07, S-12 | 6h |
-| **Sprint 3** | S-13, S-14, S-15 | 2h |
+| **Sprint 0 (Hoy — P0)** | S-01, S-02 (escalada/registro), **S-07 (serializers fraude)**, **S-08 (numeración)**, S-08-old → S-11 (credenciales + purge git), S-09 (SECRET_KEY fallback) | 6h |
+| **Sprint 1 (P1 — Auth/Acceso)** | S-03, S-04, S-05, **S-06 (FormulaProducto)**, S-10, S-11 | 8h |
+| **Sprint 2 (P2 — Tokens/Storage)** | S-09 (logout+blacklist), S-10 (secure store), S-12 | 6h |
+| **Sprint 3 (P3 — Config hardening)** | S-13, S-14, S-15, S-16, S-17, S-18 | 3h |
+
+> **Nota:** S-07 y S-08 son **nuevos hallazgos críticos** descubiertos al verificar el código real (no estaban en auditoría 2026-10-19). S-07 permite fraude total (escribir estado/total/precio). S-08 bloquea pedidos tras el primero.
 
 ---
 
-## 4. Checklist de Hardening (Pre-Producción)
+## 4. Checklist de Hardening (Pre-Producción) — **Actualizado 2026-12-03**
 
-- [ ] **Credenciales rotadas** (DB, R2, JWT secret) y purgadas de Git
-- [ ] `SECRET_KEY` sin fallback (`os.environ["SECRET_KEY"]`)
+### Sprint 0 (P0 — Críticos hoy)
+- [ ] **Credenciales rotadas** (DB, R2, JWT secret) y purgadas de Git (S-11)
+- [ ] `RegisterSerializer` sin `tipo` escribible → `read_only_fields=("tipo",)` + hardcode `'cliente'` (S-02)
+- [ ] `MeView.put` usa `PerfilSerializer` (solo `nombre, apellido, telefono, direccion, ciudad`) (S-01)
+- [ ] **`PedidoSerializer`, `PagoSerializer`, `CarritoSerializer` con campos explícitos + `read_only_fields` dinero/estado** (S-07 — **nuevo, permite fraude**)
+- [ ] **`numero_pedido` / `numero_orden`: quitar `default=""` + generar correlativo en `save()`** (S-08 — **nuevo, bloquea 2º pedido**)
+- [ ] `SECRET_KEY` sin fallback (`os.environ["SECRET_KEY"]`) (S-09)
+
+### Sprint 1 (P1 — Auth/Acceso)
 - [ ] `DEBUG=False` forzado en prod
 - [ ] `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS` desde env
-- [ ] `SECURE_SSL_REDIRECT=True`, HSTS, `X_FRAME_OPTIONS=DENY`, cookies seguras
 - [ ] `CORS_ALLOW_ALL_ORIGINS=False` siempre
-- [ ] Throttling: `auth` 10/min, `register` 5/min, `refresh` 20/min
-- [ ] `ROTATE_REFRESH_TOKENS=True`, `BLACKLIST_AFTER_ROTATION=True`, `token_blacklist` app
-- [ ] Logout endpoint con blacklist
-- [ ] `CustomTokenObtainPairSerializer` valida `usuario.activo` y `estado='activo'`
-- [ ] `RegisterSerializer` sin `tipo` (hardcode `'cliente'`)
-- [ ] `MeView.put` usa `PerfilSerializer` (sin `tipo/estado/activo`)
-- [ ] `FormulaProductoViewSet` con `permission_classes = [IsFabril]`
-- [ ] `IsOwnerOrFabril` defensivo (`try/except`)
-- [ ] Frontend: `expo-secure-store` en nativo, abstracción de storage
+- [ ] Throttling: `auth` 10/min, `register` 5/min, `refresh` 20/min (S-05)
+- [ ] `FormulaProductoViewSet` con `permission_classes = [IsFabril]` (S-06)
+- [ ] `CustomTokenObtainPairSerializer` valida `usuario.activo` y `estado='activo'` (S-04)
+- [ ] Login devuelve `{access, refresh, usuario}` + claim `tipo` en JWT (P-01/P-06)
+- [ ] Register devuelve `{access, refresh, usuario}` contrato unificado (P-02)
+
+### Sprint 2 (P2 — Tokens/Stock)
+- [ ] `ROTATE_REFRESH_TOKENS=True`, `BLACKLIST_AFTER_ROTATION=True`, `token_blacklist` app (S-09)
+- [ ] Logout endpoint con blacklist (S-09)
+- [ ] `select_for_update()` en descuento stock (pedido + venta + compra) — evita sobrevenda (BUG-08)
+- [ ] `StockMateriaPrima.get_or_create()` + `Decimal` en compras (BUG-06, BUG-07)
+- [ ] Frontend: `expo-secure-store` en nativo, abstracción de storage (S-10)
+
+### Sprint 3 (P3 — Config hardening)
+- [ ] `SECURE_SSL_REDIRECT=True`, HSTS, `X_FRAME_OPTIONS=DENY`, cookies seguras (S-11)
+- [ ] `IsOwnerOrFabril` defensivo (`try/except`) (S-15 → S-18)
 - [ ] CSP básico en Django (`django-csp` o middleware custom)
 - [ ] Rate limiting en nginx/Render (capa extra)
 - [ ] Logs JSON estructurados + alertas en errores 5xx / auth fallidos
 - [ ] Backup BD automatizado (Neon + pg_dump semanal a R2)
 - [ ] Plan de respuesta a incidentes (runbook)
+- [ ] `ProductoTerminado.id_imagen` FK a `ObjectStorage` para catálogo real (BUG-10)
 
 ---
 

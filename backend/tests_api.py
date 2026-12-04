@@ -1,6 +1,6 @@
 from django.test import TestCase
 from core.models import Usuario
-from produccion.models import ProductoTerminado
+from produccion.models import Aroma,Presentacion,ProductoTerminado
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -28,8 +28,10 @@ class ApiSeguridadYStockTests(TestCase):
             nombre="F", tipo="fabril",
         )
         self.producto = ProductoTerminado.objects.create(
-            nombre="Jabon Test", aroma="arroz",
-            peso="100gr", tipo="jabon", stock_disponible=10,
+            nombre="Jabon Test", 
+            aroma=Aroma.objects.get(nombre="arroz"),
+            peso=Presentacion.objects.get(nombre="100g"),
+            tipo="jabon", stock_disponible=10,
             precio_costo=1, precio_venta=5,
         )
 
@@ -52,7 +54,7 @@ class ApiSeguridadYStockTests(TestCase):
     # --- A1: cliente solo ve SUS pedidos (aislamiento por dueño) ---
     def test_aislamiento_dueno_pedidos(self):
         ca = auth_client(self.cliente_a)
-        crear = ca.post("/api/ventas/pedidos/", {"numero_pedido": "P-A1"}, format="json")
+        crear = ca.post("/api/ventas/pedidos/", {}, format="json")
         self.assertEqual(crear.status_code, 201)
         pid = crear.json()["id_pedido"]
         # cliente B intenta leer el pedido de A -> no debe existir para él
@@ -61,21 +63,27 @@ class ApiSeguridadYStockTests(TestCase):
         self.assertEqual(resp.status_code, 404)
 
     # --- A3: confirmar pedido descuenta stock (una sola vez) ---
+    # Solo usuario fabril puede cambiar estado a "confirmado"
     def test_descuento_stock_al_confirmar(self):
+        # Cliente crea pedido y carrito
         ca = auth_client(self.cliente_a)
-        ped = ca.post("/api/ventas/pedidos/", {"numero_pedido": "P-A2"}, format="json")
+        ped = ca.post("/api/ventas/pedidos/", {}, format="json")
+        self.assertEqual(ped.status_code, 201)
         pid = ped.json()["id_pedido"]
         ca.post("/api/ventas/carritos/", {
             "id_pedido": pid, "id_producto": self.producto.id_producto,
-            "cantidad": 3, "precio_unitario": "5.00",
+            "cantidad": 3,
         }, format="json")
-        # confirmar
-        resp = ca.patch(f"/api/ventas/pedidos/{pid}/", {"estado": "confirmado"}, format="json")
+
+        # Fabril confirma el pedido
+        cfab = auth_client(self.fabril)
+        resp = cfab.patch(f"/api/ventas/pedidos/{pid}/", {"estado": "confirmado"}, format="json")
         self.assertEqual(resp.status_code, 200)
         self.producto.refresh_from_db()
         self.assertEqual(self.producto.stock_disponible, 7)
-        # confirmar de nuevo no descuenta doble
-        ca.patch(f"/api/ventas/pedidos/{pid}/", {"estado": "confirmado"}, format="json")
+
+        # Confirmar de nuevo no descuenta doble
+        cfab.patch(f"/api/ventas/pedidos/{pid}/", {"estado": "confirmado"}, format="json")
         self.producto.refresh_from_db()
         self.assertEqual(self.producto.stock_disponible, 7)
 
@@ -85,3 +93,58 @@ class ApiSeguridadYStockTests(TestCase):
         resp = ca.get("/api/auth/me/")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["correo"], "a@test.com")
+
+    # --- Seguridad: cliente NO puede escribir estado/total/precio ---
+    def test_cliente_no_puede_escribir_campos_protegidos_pedido(self):
+        ca = auth_client(self.cliente_a)
+        ped = ca.post("/api/ventas/pedidos/", {}, format="json")
+        self.assertEqual(ped.status_code, 201)
+        pid = ped.json()["id_pedido"]
+
+        # Intentar escribir estado -> 403 (solo fabril puede)
+        resp = ca.patch(f"/api/ventas/pedidos/{pid}/", {
+            "estado": "confirmado",
+        }, format="json")
+        self.assertEqual(resp.status_code, 403)
+
+        # Intentar escribir total, subtotal -> 200 pero ignorados (read_only)
+        resp = ca.patch(f"/api/ventas/pedidos/{pid}/", {
+            "total": "0.01",
+            "subtotal": "0.01",
+        }, format="json")
+        self.assertEqual(resp.status_code, 200)
+        # Los campos protegidos no cambian
+        self.assertEqual(resp.json()["estado"], "pendiente")
+        self.assertEqual(resp.json()["total"], "0.00")
+        self.assertEqual(resp.json()["subtotal"], "0.00")
+
+    def test_cliente_no_puede_escribir_precio_carrito(self):
+        ca = auth_client(self.cliente_a)
+        ped = ca.post("/api/ventas/pedidos/", {}, format="json")
+        pid = ped.json()["id_pedido"]
+
+        # Intentar escribir precio_unitario -> debe ignorarse (se toma de BD)
+        resp = ca.post("/api/ventas/carritos/", {
+            "id_pedido": pid,
+            "id_producto": self.producto.id_producto,
+            "cantidad": 2,
+            "precio_unitario": "0.01",
+        }, format="json")
+        self.assertEqual(resp.status_code, 201)
+        # DRF serializa DecimalField como string con 2 decimales
+        self.assertEqual(resp.json()["precio_unitario"], "5.00")
+
+    def test_cliente_no_puede_marcar_pago_como_pagado(self):
+        ca = auth_client(self.cliente_a)
+        ped = ca.post("/api/ventas/pedidos/", {}, format="json")
+        pid = ped.json()["id_pedido"]
+
+        # Intentar crear pago con estado="pagado"
+        resp = ca.post("/api/ventas/pagos/", {
+            "id_pedido": pid,
+            "metodo_pago": "efectivo",
+            "monto": "10.00",
+            "estado": "pagado",
+        }, format="json")
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.json()["estado"], "pendiente")

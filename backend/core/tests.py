@@ -138,3 +138,19 @@ class AuthTests(TestCase):
         )
         self.assertEqual(login.status_code, status.HTTP_200_OK)
         self.assertIn("access", login.data)
+
+    def test_no_puedo_escalar_a_fabril_por_me(self):
+        usuario = Usuario.objects.create_user(
+            correo="cliente2@tiendasoap.com",
+            password="secreta123",
+            nombre="Cliente",
+            tipo="cliente",
+        )
+        cliente = APIClient()
+        cliente.force_authenticate(usuario)
+
+        respuesta = cliente.put("/api/auth/me/", {"tipo": "fabril"}, format="json")
+
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        usuario.refresh_from_db()
+        self.assertEqual(usuario.tipo, "cliente")
