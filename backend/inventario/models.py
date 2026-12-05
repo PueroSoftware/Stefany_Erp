@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import F, ExpressionWrapper, DecimalField
 from datetime import date
 
 
@@ -78,13 +79,14 @@ class StockMateriaPrima(models.Model):
         max_digits=10, decimal_places=2, default=0
     )
     cantidad_reservada = models.DecimalField(max_digits=10, decimal_places=2, default=0)
-
-    @property
-    def cantidad_total(self):
-        return self.cantidad_disponible + self.cantidad_reservada
+    cantidad_total = models.GeneratedField(
+        expression=ExpressionWrapper(F("cantidad_disponible") + F("cantidad_reservada"), output_field=DecimalField(max_digits=10, decimal_places=2)),
+        output_field=DecimalField(max_digits=10, decimal_places=2),
+        db_persist=True,
+    )
 
     fecha_entrada = models.DateField(auto_now_add=True)
-    fecha_vencimiento = models.DateField()
+    fecha_vencimiento = models.DateField(null=True, blank=True)
     precio_compra = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
     ubicacion = models.CharField(max_length=50, default="")
     estado = models.CharField(
@@ -106,6 +108,10 @@ class StockMateriaPrima(models.Model):
                 fields=["id_insumo", "lote"], name="uq_stock_insumo_lote"
             )
         ]
+        indexes = [
+            models.Index(fields=["fecha_vencimiento"], name="idx_stock_vencimiento"),
+            models.Index(fields=["estado"], name="idx_stock_estado"),
+        ]
 
     def __str__(self):
         return f"{self.id_insumo}-{self.lote}"
@@ -120,13 +126,13 @@ class MermaStock(models.Model):
         related_name="mermas_stock",
     )
     cantidad = models.DecimalField(max_digits=10, decimal_places=2)
-    fecha_vencimiento = models.DateField()
+    fecha_vencimiento = models.DateField(null=True, blank=True)
     fecha_deteccion = models.DateField(auto_now_add=True)
     motivo = models.CharField(max_length=50, null=False)
     responsable = models.CharField(max_length=100)
     observaciones = models.TextField(default="")
     procesado = models.BooleanField(default=False)
-    fecha_procesamiento = models.DateField(default=date.today)
+    fecha_procesamiento = models.DateField(null=True, blank=True)
 
     class Meta:
         db_table = "merma_stock"
@@ -142,6 +148,16 @@ class MovimientoStock(models.Model):
         on_delete=models.RESTRICT,
         db_column="id_insumo",
         related_name="movimientos",
+        null=True,
+        blank=True,
+    )
+    id_producto = models.ForeignKey(
+        "produccion.ProductoTerminado",
+        on_delete=models.RESTRICT,
+        db_column="id_producto",
+        related_name="movimientos_stock",
+        null=True,
+        blank=True,
     )
     tipo_movimiento = models.CharField(
         max_length=20,
@@ -176,6 +192,22 @@ class MovimientoStock(models.Model):
 
     class Meta:
         db_table = "movimiento_stock"
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(id_insumo__isnull=False, id_producto__isnull=True) |
+                    models.Q(id_insumo__isnull=True, id_producto__isnull=False)
+                ),
+                name="ck_movimiento_stock_uno_solo"
+            )
+        ]
+        indexes = [
+            models.Index(fields=["tipo_movimiento", "motivo"], name="idx_movimiento_tipo_motivo"),
+            models.Index(fields=["referencia_tabla", "referencia_id"], name="idx_movimiento_referencia"),
+            models.Index(fields=["fecha_movimiento"], name="idx_movimiento_fecha"),
+        ]
 
     def __str__(self):
-        return f"{self.tipo_movimiento} {self.cantidad}"
+        if self.id_insumo:
+            return f"{self.tipo_movimiento} {self.cantidad} - {self.id_insumo}"
+        return f"{self.tipo_movimiento} {self.cantidad} - {self.id_producto}"

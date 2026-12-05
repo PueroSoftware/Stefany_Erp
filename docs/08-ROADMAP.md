@@ -15,6 +15,23 @@
 | **MEDIA** | 4 | Solo frontend (S-07, P-15, P-16, P-17) + S-11 acción pendiente |
 | **BAJA** | 7 | Optimización, limpieza, documentación |
 
+> **✅ BACKEND FABRIL + VENTAS LISTO PARA PRODUCCIÓN (2026-12-04)**
+> - 29 tests pasando (22 originales + 7 nuevos: compra, producción, venta, cancelación, pagos)
+> - Ciclo completo: Compra → Stock ↑ | Producción → Insumos ↓ + Producto ↑ | Pedido confirmado → Venta + DetalleVenta | Cancelación → Stock devuelto + Venta inactiva
+> - Permisos: Cliente 403 en todo lo fabril; Fabril opera ciclo completo
+> - Seguridad: `Pago.estado`/`Envio.estado` escribibles solo por fabril; carrito bloqueado en pedido ≠ pendiente
+>
+> **✅ BASE DE DATOS RADIOGRAFIADA Y MEJORADA (2026-12-04)**
+> - Migraciones aplicadas: 19 totales (5 pendientes + 4 nuevas con mejoras)
+> - 79 índices creados (antes 0 de negocio) para kardex, pedidos, stock, producción, ventas
+> - 6 CHECK constraints a nivel BD (estados válidos en fase/merma)
+> - 8 columnas GENERATED ALWAYS AS (subtotal, totales, márgenes) — filtro/orden/agregación en BD
+> - `fecha_actualizacion` con `auto_now=True` (trigger implícito)
+> - Fechas nullable donde corresponde (envíos, recepciones, controles de calidad)
+> - `codigo_producto` / `ruc_ci` nullable+unique (evita duplicados "")
+> - `docker-compose.yml` + `restart: unless-stopped` + volumen nombrado `stefany-pgdata`
+> - `Erp_TiendaSoap.sql` regenerado con `pg_dump --schema-only` = radiografía exacta
+
 ---
 
 ## 2. Backlog Detallado — **Estado real verificado en código (2026-12-03)**

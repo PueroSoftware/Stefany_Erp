@@ -80,6 +80,12 @@ class CarritoSerializer(serializers.ModelSerializer):
 
 
 class VentaSerializer(serializers.ModelSerializer):
+    """
+    Serializer de Venta (Libro de Ventas). Reglas de negocio:
+    El cliente NO crea ventas: al confirmar su pedido, el backend genera la
+    Venta y sus DetalleVenta automáticamente dentro de una transacción.
+    """
+    
     class Meta:
         model = Venta
         fields = [
@@ -97,6 +103,7 @@ class VentaSerializer(serializers.ModelSerializer):
             "id_venta",
             "fecha_venta",
             "total_venta",
+            "vendedor",
             "activo",
         ]
 
@@ -115,14 +122,21 @@ class DetalleVentaSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = [
             "id_detalle_venta",
+            "precio_unitario",
+            "descuento_unitario",
+            "costo_unitario",
         ]
+        extra_kwargs = {
+            "cantidad": {"min_value": 1},
+        }
 
 
 class PagoSerializer(serializers.ModelSerializer):
     """
     Serializer de Pago.
     - El cliente escribe: id_pedido, metodo_pago, referencia, monto, comprobante_url.
-    - estado y fecha_pago son read_only (solo servidor/webhook puede marcar pagado).
+    - estado: read_only para cliente, escribible por fabril (se valida en la vista).
+    - fecha_pago: read_only (auto_now_add).
     """
     class Meta:
         model = Pago
@@ -140,7 +154,6 @@ class PagoSerializer(serializers.ModelSerializer):
         read_only_fields = [
             "id_pago",
             "fecha_pago",
-            "estado",
         ]
 
 
@@ -166,7 +179,6 @@ class EnvioSerializer(serializers.ModelSerializer):
             "id_envio",
             "fecha_envio",
             "fecha_entrega_real",
-            "estado",
         ]
 
 

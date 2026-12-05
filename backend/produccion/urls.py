@@ -1,3 +1,4 @@
+from django.urls import path
 from rest_framework.routers import DefaultRouter
 from .views import (
     AromaViewSet,
@@ -11,6 +12,7 @@ from .views import (
     DetalleFaseProduccionViewSet,
     MermaProduccionViewSet,
     SeguimientoProduccionViewSet,
+    RegistrarProduccionView,
 )
 
 router = DefaultRouter()
@@ -26,4 +28,6 @@ router.register("detalles-fase-produccion", DetalleFaseProduccionViewSet)
 router.register("mermas-produccion", MermaProduccionViewSet)
 router.register("seguimientos-produccion", SeguimientoProduccionViewSet)
 
-urlpatterns = router.urls
+urlpatterns = router.urls + [
+    path("sp/registrar-produccion/", RegistrarProduccionView.as_view(), name="sp_registrar_produccion"),
+]

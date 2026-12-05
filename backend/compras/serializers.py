@@ -27,7 +27,14 @@ class DetalleCompraInputSerializer(serializers.Serializer):
     cantidad = serializers.IntegerField(min_value=1)
     precio_unitario = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=0)
     lote = serializers.CharField(required=False, allow_blank=True, default="")
+    fecha_vencimiento = serializers.DateField()
     observaciones = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate_id_insumo(self, value):
+        from inventario.models import MateriaPrima
+        if not MateriaPrima.objects.filter(pk=value, activo=True).exists():
+            raise serializers.ValidationError("Insumo no encontrado o inactivo.")
+        return value
 
 
 class RegistrarCompraInputSerializer(serializers.Serializer):

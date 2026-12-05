@@ -1,6 +1,7 @@
 from datetime import date
 from django.utils import timezone
 from django.db import models
+from django.db.models import F, ExpressionWrapper, DecimalField, Case, When, Value
 from inventario.models import MateriaPrima
 
 
@@ -47,7 +48,7 @@ class Color(models.Model):
 
 class ProductoTerminado(models.Model):
     id_producto = models.AutoField(primary_key=True)
-    codigo_producto = models.CharField(max_length=20, default="", unique=True)
+    codigo_producto = models.CharField(max_length=20, unique=True, null=True, blank=True)
     nombre = models.CharField(max_length=100)
     descripcion = models.TextField(default="")
     aroma = models.ForeignKey(
@@ -96,20 +97,33 @@ class ProductoTerminado(models.Model):
     total_resenas = models.IntegerField(default=0)
     activo = models.BooleanField(default=True)
     fecha_creacion = models.DateField(default=date.today)
-    fecha_actualizacion = models.DateTimeField(default=timezone.now)
+    fecha_actualizacion = models.DateTimeField(auto_now=True)
 
-    @property
-    def stock_total(self):
-        return self.stock_disponible + self.stock_reservado
-
-    @property
-    def margen_ganancia(self):
-        if self.precio_costo > 0:
-            return (self.precio_venta - self.precio_costo) / self.precio_costo * 100
-        return 0
+    stock_total = models.GeneratedField(
+        expression=F("stock_disponible") + F("stock_reservado"),
+        output_field=models.IntegerField(),
+        db_persist=True,
+    )
+    margen_ganancia = models.GeneratedField(
+        expression=Case(
+            When(precio_costo__gt=0, then=ExpressionWrapper(
+                (F("precio_venta") - F("precio_costo")) * Value(100) / F("precio_costo"),
+                output_field=DecimalField(max_digits=5, decimal_places=2)
+            )),
+            default=Value(0),
+            output_field=DecimalField(max_digits=5, decimal_places=2),
+        ),
+        output_field=DecimalField(max_digits=5, decimal_places=2),
+        db_persist=True,
+    )
 
     class Meta:
         db_table = "producto_terminado"
+        indexes = [
+            models.Index(fields=["stock_disponible"], name="idx_producto_stock"),
+            models.Index(fields=["activo"], name="idx_producto_activo"),
+            models.Index(fields=["tipo"], name="idx_producto_tipo"),
+        ]
 
     def __str__(self):
         return self.nombre
@@ -159,8 +173,8 @@ class OrdenProduccion(models.Model):
     cantidad_producir = models.IntegerField()
     cantidad_producida = models.IntegerField(default=0)
     fecha_programada = models.DateField(default=date.today)
-    fecha_inicio = models.DateTimeField(default=timezone.now)
-    fecha_fin = models.DateTimeField(default=timezone.now)
+    fecha_inicio = models.DateTimeField(null=True, blank=True)
+    fecha_fin = models.DateTimeField(null=True, blank=True)
 
     def save(self, *args, **kwargs):
         if not self.numero_orden:
@@ -207,6 +221,10 @@ class OrdenProduccion(models.Model):
 
     class Meta:
         db_table = "orden_produccion"
+        indexes = [
+            models.Index(fields=["estado"], name="idx_orden_estado"),
+            models.Index(fields=["fecha_programada"], name="idx_orden_fecha"),
+        ]
 
     def __str__(self):
         return self.numero_orden
@@ -270,8 +288,8 @@ class DetalleFaseProduccion(models.Model):
         db_column="id_fase",
         related_name="detalles_fase",
     )
-    fecha_inicio = models.DateTimeField(default=timezone.now)
-    fecha_fin = models.DateTimeField(default=timezone.now)
+    fecha_inicio = models.DateTimeField(null=True, blank=True)
+    fecha_fin = models.DateTimeField(null=True, blank=True)
     responsable = models.CharField(max_length=100, default="")
     estado = models.CharField(
         max_length=20,
@@ -290,6 +308,16 @@ class DetalleFaseProduccion(models.Model):
 
     class Meta:
         db_table = "detalle_fase_produccion"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(estado__in=["pendiente", "en_proceso", "completada", "pausada", "cancelada"]),
+                name="ck_detalle_fase_estado"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["estado"], name="idx_detalle_fase_estado"),
+            models.Index(fields=["fecha_inicio", "fecha_fin"], name="idx_detalle_fase_fechas"),
+        ]
 
     def __str__(self):
         return f"{self.id_orden_produccion} - {self.id_fase}"
@@ -348,6 +376,20 @@ class MermaProduccion(models.Model):
 
     class Meta:
         db_table = "merma_produccion"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(tipo_merma__in=["insumo", "producto", "material_empaque"]),
+                name="ck_merma_tipo"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(motivo__in=["calidad", "exceso", "derrame", "caducidad", "defecto", "mal_manejo"]),
+                name="ck_merma_motivo"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["fecha_registro"], name="idx_merma_fecha"),
+            models.Index(fields=["tipo_merma", "motivo"], name="idx_merma_tipo_motivo"),
+        ]
 
     def __str__(self):
         return f"Merma {self.id_merma}"
@@ -371,7 +413,7 @@ class SeguimientoProduccion(models.Model):
     numero_orden = models.CharField(max_length=20, default="")
     fecha_inicio = models.DateTimeField(default=timezone.now)
     fecha_fin_estimada = models.DateTimeField(default=timezone.now)
-    fecha_fin_real = models.DateTimeField(default=timezone.now)
+    fecha_fin_real = models.DateTimeField(null=True, blank=True)
     estado_actual = models.CharField(
         max_length=20,
         choices=[
@@ -394,7 +436,7 @@ class SeguimientoProduccion(models.Model):
     )
     cumplimiento_plazo = models.BooleanField(default=False)
     calidad_aprobada = models.BooleanField(default=False)
-    fecha_control_calidad = models.DateTimeField(default=timezone.now)
+    fecha_control_calidad = models.DateTimeField(null=True, blank=True)
     inspector_calidad = models.CharField(max_length=100, default="")
     observaciones_calidad = models.TextField(default="")
 

@@ -63,13 +63,20 @@ class RegistrarCompraView(APIView):
             total += detalle.subtotal
 
             # BUG-07: get_or_create en vez de get (evita DoesNotExist -> 500)
+            # StockMateriaPrima tiene unique_together (id_insumo, lote), así que usamos ambos
+            lote = item.get("lote", "")
             stock, _ = StockMateriaPrima.objects.get_or_create(
                 id_insumo_id=item["id_insumo"],
-                defaults={"cantidad_disponible": Decimal("0")},
+                lote=lote,
+                defaults={
+                    "cantidad_disponible": Decimal("0"),
+                    "fecha_vencimiento": item["fecha_vencimiento"],
+                    "precio_compra": item["precio_unitario"],
+                },
             )
             anterior = stock.cantidad_disponible
             stock.cantidad_disponible += item["cantidad"]
-            stock.save()
+            stock.save(update_fields=["cantidad_disponible"])
 
             MovimientoStock.objects.create(
                 id_insumo_id=item["id_insumo"],

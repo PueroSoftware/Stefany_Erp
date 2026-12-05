@@ -9,14 +9,23 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [No publicado] - 2026-12-04
 
-### Corregido (Sprint 2 — Backend bugs + hardening)
+### Corregido (Sprint 2 — Backend bugs + hardening + ciclo fabril/ventas completo)
 - **S-13**: `ALLOWED_HOSTS` desde variable de entorno (quita `10.0.2.2` hardcodeado)
 - **S-14**: `UsuarioListSerializer` sin PII (`telefono`, `direccion`, `ciudad`) + `get_serializer_class` en `UsuarioViewSet`
 - **S-15**: `IsOwnerOrFabril._owner_id` defensivo con `try/except` (evita 500 en FK rota)
 - **S-06**: `token_blacklist` app + `ROTATE_REFRESH_TOKENS=True` + `BLACKLIST_AFTER_ROTATION=True` + `LogoutView` + endpoint `/auth/logout/`
 - **BUG-08**: `select_for_update()` en `PedidoViewSet.perform_update` y `VentaViewSet.perform_create` + validación stock suficiente antes de descontar
-- **BUG-05/06/07**: `RegistrarCompraView` con `RegistrarCompraInputSerializer` (validación 400), `Decimal` en totales, `get_or_create` en `StockMateriaPrima`
+- **BUG-05/06/07**: `RegistrarCompraView` con `RegistrarCompraInputSerializer` (validación 400), `Decimal` en totales, `get_or_create` en `StockMateriaPrima` **con `fecha_vencimiento` y `lote`**
 - **BUG-09**: `RegisterSerializer` con `validate_password()` (aplica `AUTH_PASSWORD_VALIDATORS`) + `min_length=8`
+
+### Añadido — Backend Fabril + Ventas listo para producción
+- **Ciclo compra**: `POST /api/compras/sp/registrar-compra/` — crea stock si no existe (con `fecha_vencimiento` obligatorio), suma cantidad, `MovimientoStock(tipo=entrada, motivo=compra)`
+- **Ciclo producción**: `POST /api/produccion/sp/registrar-produccion/` — atómico con `select_for_update` FIFO en `StockMateriaPrima`, descuenta insumos + `MovimientoStock(salida, produccion)`, incrementa `ProductoTerminado.stock_disponible` + `MovimientoStock(entrada, produccion, id_producto)`, actualiza `OrdenProduccion.cantidad_producida/estado`, crea `DetalleProduccion` + `SeguimientoProduccion`
+- **Ciclo venta**: Confirmar pedido (`PATCH estado=confirmado`) → descuenta stock + crea `Venta` + `DetalleVenta` en misma transacción, totales sincronizados
+- **Cancelación**: `PATCH estado=cancelado` → devuelve stock (una sola vez, flag `stock_devuelto`), marca `Venta.activo=False`
+- **Permisos**: `VentaViewSet`/`DetalleVentaViewSet` escritura solo `IsFabril`; `PagoViewSet`/`EnvioViewSet` escritura solo fabril; `CarritoViewSet` bloqueado si pedido ≠ `pendiente`
+- **Serializers cerrados**: `VentaSerializer`/`DetalleVentaSerializer` — precios y costos `read_only` (desde BD), `cantidad` min=1
+- **Migraciones**: `inventario/0003` (MovimientoStock.id_producto nullable + FK, id_insumo nullable, CheckConstraint uno solo), `ventas/0004` (Pedido.stock_devuelto)
 
 ### Seguridad
 - Throttling `ScopedRateThrottle` activo: `auth` 10/min, `register` 5/min, `refresh` 20/min, `payment` 30/min
@@ -25,12 +34,39 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - `FormulaProductoViewSet` con `permission_classes = [IsFabril]`
 
 ### Tests
-- Suite completa: **22/22 OK** (`core.tests` + `tests_api`) con SQLite in-memory (`--settings=config.settings_test`)
-- 4 tests nuevos: login rechaza inactivo/bloqueado, registro password débil, throttle (manual)
+- Suite completa: **29/29 OK** (`core.tests` + `tests_api`) con SQLite in-memory (`--settings=config.settings_test`)
+- 7 tests nuevos: `test_compra_suma_stock`, `test_produccion_consume_insumos_y_suma_producto`, `test_produccion_cliente_403`, `test_confirmar_pedido_crea_venta`, `test_cliente_no_puede_crear_venta`, `test_fabril_puede_confirmar_pago`, `test_no_editar_carrito_confirmado`
 
 ### Documentación
-- `docs/08-ROADMAP.md`: Todos los bugs backend marcados ✅ Corregido
+- `docs/08-ROADMAP.md`: Backend Fabril+Ventas marcado ✅ listo para producción
 - `docs/05-SECURITY.md`: Actualizado con estado real
+
+---
+
+## [No publicado] - 2026-12-04 (tarde) — Base de Datos radiografiada y mejorada
+
+### Corregido — Integridad y rendimiento de BD
+- **D1**: `codigo_producto` / `ruc_ci` → `null=True, blank=True, unique=True` (evita `""` duplicado)
+- **D1**: Fechas que "mentían" → `null=True, blank=True` en `envio.fecha_envio/entrega`, `orden_produccion.fecha_inicio/fin`, `detalle_fase.fecha_inicio/fin`, `seguimiento.fecha_fin_real/control_calidad`, `compra.fecha_recepcion`, `merma_stock.fecha_procesamiento`, `stock_materia_prima.fecha_vencimiento`
+- **D2**: 6 `CHECK` constraints a nivel BD (`ck_detalle_fase_estado`, `ck_merma_tipo`, `ck_merma_motivo`, `ck_movimiento_stock_uno_solo`)
+- **D2**: **79 índices** creados (kardex, pedidos por estado/fecha, stock por vencimiento/estado, producción, ventas, envíos, pagos)
+- **D3**: **8 `GeneratedField` persistidos** (PostgreSQL): `detalle_compra.subtotal`, `stock_materia_prima.cantidad_total`, `producto_terminado.stock_total/margen_ganancia`, `carrito.subtotal`, `detalle_venta.subtotal/ganancia_bruta/margen_porcentaje` — filtrables/ordenables/agregables en BD
+- **D4**: `fecha_actualizacion = auto_now=True` en `ProductoTerminado` (actualiza en cada `save()`)
+- `docker-compose.yml` reproducible + `restart: unless-stopped` + volumen nombrado `stefany-pgdata`
+- `.env.example` para onboarding sin secretos
+
+### Migraciones nuevas
+- `compras.0002`: `DetalleCompra.subtotal` (GeneratedField), `fecha_recepcion` nullable, `Proveedor.ruc_ci` nullable
+- `ventas.0005`: `Carrito.subtotal`, `DetalleVenta.ganancia_bruta/margen_porcentaje/subtotal` (GeneratedFields), fechas nullable en `Envio`, índices en `Pedido/Envio/Pago/Venta`
+- `inventario.0004`: `StockMateriaPrima.cantidad_total` (GeneratedField), fechas nullable, índices en `MovimientoStock/StockMateriaPrima`
+- `produccion.0006`: `ProductoTerminado.stock_total/margen_ganancia` (GeneratedFields), `fecha_actualizacion=auto_now`, fechas nullable, índices, CHECK constraints en `DetalleFaseProduccion/MermaProduccion`
+
+### Tests
+- Suite completa: **29/29 OK** (SQLite in-memory + PostgreSQL real verificado)
+
+### Documentación
+- `docs/08-ROADMAP.md`: BD marcada ✅ radiografiada
+- `backend/database/Erp_TiendaSoap.sql`: **Regenerado con `pg_dump --schema-only`** = radiografía exacta de la BD real (2726 líneas, 79 índices, 6 CHECK, 8 GENERATED)
 
 ---
 

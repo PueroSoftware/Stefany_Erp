@@ -1,6 +1,7 @@
 from datetime import date
 from django.utils import timezone
 from django.db import models
+from django.db.models import F, ExpressionWrapper, DecimalField, Case, When, Value
 from core.models import Usuario
 from produccion.models import ProductoTerminado
 
@@ -79,9 +80,15 @@ class Pedido(models.Model):
     contacto_envio = models.CharField(max_length=100, default="")
     activo = models.BooleanField(default=True)
     stock_descontado = models.BooleanField(default=False)
+    stock_devuelto = models.BooleanField(default=False)
 
     class Meta:
         db_table = "pedido"
+        indexes = [
+            models.Index(fields=["estado"], name="idx_pedido_estado"),
+            models.Index(fields=["fecha_pedido"], name="idx_pedido_fecha"),
+            models.Index(fields=["estado_pago"], name="idx_pedido_estado_pago"),
+        ]
 
     def __str__(self):
         return self.numero_pedido
@@ -106,12 +113,14 @@ class Carrito(models.Model):
     descuento_unitario = models.DecimalField(
         max_digits=10, decimal_places=2, default=0.00
     )
-
-    @property
-    def subtotal(self):
-        return (self.cantidad * self.precio_unitario) - (
-            self.cantidad * self.descuento_unitario
-        )
+    subtotal = models.GeneratedField(
+        expression=ExpressionWrapper(
+            (F("cantidad") * F("precio_unitario")) - (F("cantidad") * F("descuento_unitario")),
+            output_field=DecimalField(max_digits=10, decimal_places=2)
+        ),
+        output_field=DecimalField(max_digits=10, decimal_places=2),
+        db_persist=True,
+    )
 
     class Meta:
         db_table = "carrito"
@@ -152,6 +161,11 @@ class Venta(models.Model):
 
     class Meta:
         db_table = "venta"
+        indexes = [
+            models.Index(fields=["fecha_venta"], name="idx_venta_fecha"),
+            models.Index(fields=["tipo_venta"], name="idx_venta_tipo"),
+            models.Index(fields=["vendedor"], name="idx_venta_vendedor"),
+        ]
 
     def __str__(self):
         return f"Venta {self.id_venta}"
@@ -177,24 +191,34 @@ class DetalleVenta(models.Model):
         max_digits=10, decimal_places=2, default=0.00
     )
     costo_unitario = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
-
-    @property
-    def subtotal(self):
-        return self.cantidad * (self.precio_unitario - self.descuento_unitario)
-
-    @property
-    def ganancia_bruta(self):
-        return (self.precio_unitario - self.descuento_unitario) - self.costo_unitario
-
-    @property
-    def margen_porcentaje(self):
-        if self.costo_unitario > 0:
-            return (
-                (self.precio_unitario - self.descuento_unitario - self.costo_unitario)
-                / self.costo_unitario
-                * 100
-            )
-        return 0
+    subtotal = models.GeneratedField(
+        expression=ExpressionWrapper(
+            F("cantidad") * (F("precio_unitario") - F("descuento_unitario")),
+            output_field=DecimalField(max_digits=10, decimal_places=2)
+        ),
+        output_field=DecimalField(max_digits=10, decimal_places=2),
+        db_persist=True,
+    )
+    ganancia_bruta = models.GeneratedField(
+        expression=ExpressionWrapper(
+            (F("precio_unitario") - F("descuento_unitario")) - F("costo_unitario"),
+            output_field=DecimalField(max_digits=10, decimal_places=2)
+        ),
+        output_field=DecimalField(max_digits=10, decimal_places=2),
+        db_persist=True,
+    )
+    margen_porcentaje = models.GeneratedField(
+        expression=Case(
+            When(costo_unitario__gt=0, then=ExpressionWrapper(
+                ((F("precio_unitario") - F("descuento_unitario") - F("costo_unitario")) * Value(100) / F("costo_unitario")),
+                output_field=DecimalField(max_digits=5, decimal_places=2)
+            )),
+            default=Value(0),
+            output_field=DecimalField(max_digits=5, decimal_places=2),
+        ),
+        output_field=DecimalField(max_digits=5, decimal_places=2),
+        db_persist=True,
+    )
 
     class Meta:
         db_table = "detalle_venta"
@@ -240,6 +264,10 @@ class Pago(models.Model):
 
     class Meta:
         db_table = "pago"
+        indexes = [
+            models.Index(fields=["estado"], name="idx_pago_estado"),
+            models.Index(fields=["fecha_pago"], name="idx_pago_fecha"),
+        ]
 
     def __str__(self):
         return f"Pago {self.id_pago}"
@@ -267,9 +295,9 @@ class Envio(models.Model):
         default="domicilio",
     )
     costo_envio = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
-    fecha_envio = models.DateField(default=date.today)
-    fecha_entrega_estimada = models.DateField(default=date.today)
-    fecha_entrega_real = models.DateField(default=date.today)
+    fecha_envio = models.DateField(null=True, blank=True)
+    fecha_entrega_estimada = models.DateField(null=True, blank=True)
+    fecha_entrega_real = models.DateField(null=True, blank=True)
     estado = models.CharField(
         max_length=20,
         choices=[
@@ -286,6 +314,10 @@ class Envio(models.Model):
 
     class Meta:
         db_table = "envio"
+        indexes = [
+            models.Index(fields=["estado"], name="idx_envio_estado"),
+            models.Index(fields=["fecha_envio"], name="idx_envio_fecha"),
+        ]
 
     def __str__(self):
         return f"Envio {self.id_envio}"

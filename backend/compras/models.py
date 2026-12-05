@@ -1,6 +1,7 @@
 from datetime import date
 
 from django.db import models
+from django.db.models import F, ExpressionWrapper, DecimalField
 
 from inventario.models import MateriaPrima
 
@@ -8,7 +9,7 @@ from inventario.models import MateriaPrima
 class Proveedor(models.Model):
     id_proveedor = models.AutoField(primary_key=True)
     nombre = models.CharField(max_length=100)
-    ruc_ci = models.CharField(max_length=20, default="", unique=True)
+    ruc_ci = models.CharField(max_length=20, unique=True, null=True, blank=True)
     contacto = models.CharField(max_length=100, default="")
     telefono = models.CharField(max_length=20, default="")
     email = models.EmailField(max_length=100, default="")
@@ -51,7 +52,7 @@ class CompraMateriaPrima(models.Model):
         default="factura",
     )
     fecha_compra = models.DateField(default=date.today)
-    fecha_recepcion = models.DateField(default=date.today)
+    fecha_recepcion = models.DateField(null=True, blank=True)
     subtotal = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
     iva = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
     descuento = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
@@ -98,13 +99,14 @@ class DetalleCompra(models.Model):
     )
     cantidad = models.DecimalField(max_digits=10, decimal_places=2)
     precio_unitario = models.DecimalField(max_digits=10, decimal_places=2)
+    subtotal = models.GeneratedField(
+        expression=ExpressionWrapper(F("cantidad") * F("precio_unitario"), output_field=DecimalField(max_digits=10, decimal_places=2)),
+        output_field=DecimalField(max_digits=10, decimal_places=2),
+        db_persist=True,
+    )
     lote = models.CharField(max_length=50, default="")
     fecha_vencimiento = models.DateField(default=date.today)
     observaciones = models.TextField(default="")
-
-    @property
-    def subtotal(self):
-        return self.cantidad * self.precio_unitario
 
     class Meta:
         db_table = "detalle_compra"
