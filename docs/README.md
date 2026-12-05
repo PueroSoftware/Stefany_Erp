@@ -1,31 +1,51 @@
 # Documentación Técnica — ERP TiendaSoap (Stefany ERP)
 
-> **Última actualización:** 2026-12-01  
-> **Versión del proyecto:** 0.8.0 (backend funcional, frontend en desarrollo)  
-> **Stack:** Django 6.0.8 + DRF 3.17 + PostgreSQL + Expo SDK 57 + React Native 0.81 + TypeScript
+> **Última actualización:** 2026-12-05  
+> **Versión del proyecto:** 0.9.0 (backend fabril+ventas + BD radiografiada listos para producción, frontend Bloque 1 completado)  
+> **Stack:** Django 6.0.8 + DRF 3.17 + PostgreSQL 16 (Docker) + Expo SDK 57 + React Native 0.81 + TypeScript 5.x
 
 ---
 
-## 📁 Índice de la documentación
+## 📄 Documento Técnico Único (Fuente de Verdad)
 
-| Archivo | Descripción | Estado |
-|---------|-------------|--------|
-| [CHANGELOG.md](CHANGELOG.md) | Historial de versiones (Keep a Changelog) | ✅ Actualizado |
-| [01-ARCHITECTURE.md](01-ARCHITECTURE.md) | Arquitectura del monorepo, apps, flujo HTTP | ✅ |
-| [02-DATA-MODEL.md](02-DATA-MODEL.md) | Modelo de datos (ERD + diccionario de 24 tablas) | ✅ |
-| [03-API.md](03-API.md) | Endpoints, contratos, permisos, ejemplos | ⚠️ Pendiente OpenAPI |
-| [04-DEPLOYMENT.md](04-DEPLOYMENT.md) | Despliegue en Render + Neon + Vercel | ✅ |
-| [05-SECURITY.md](05-SECURITY.md) | Hallazgos S-01..S-15, remediación, OWASP | ✅ |
-| [06-TESTING.md](06-TESTING.md) | Estrategia y ejecución de tests | ✅ |
-| [07-PAYMENTS.md](07-PAYMENTS.md) | Diseño de la pasarela de pago (Django ↔ C#) | ✅ |
-| [08-ROADMAP.md](08-ROADMAP.md) | Backlog priorizado P-01..P-21 (ex-Excel) | ✅ |
-| [09-FRONTEND-BLOQUE1.md](09-FRONTEND-BLOQUE1.md) | Corrección Frontend Bloque 1 (api, auth, contexto, app.json) | ✅ **Completado 2026-12-01** |
-| [adr/](adr/) | Decision Records (ADR-0001..) | ✅ |
-| [bitacora/](bitacora/) | Registro cronológico por mes | ✅ |
+| Documento | Descripción |
+|-----------|-------------|
+| **[TECHNICAL-DOCUMENTATION.md](TECHNICAL-DOCUMENTATION.md)** | **Documento técnico consolidado completo** — Arquitectura, modelos, API, despliegue, seguridad, testing, pagos, roadmap, frontend, ADRs, changelog, comandos. Reemplaza 10 archivos dispersos. |
+
+> **Regla:** Este es el **único documento técnico** que se mantiene actualizado. Los docs anteriores están archivados en `archive/technical-docs-2026-12-05/`.
 
 ---
 
-## 🚀 Inicio rápido
+## 📁 Estructura de `docs/`
+
+```
+docs/
+├── TECHNICAL-DOCUMENTATION.md     # ← FUENTE ÚNICA TÉCNICA
+├── README.md                      # Este índice
+├── bitacora/                      # Registro cronológico mensual (NO técnico)
+│   ├── 2025-11.md
+│   ├── 2026-08.md
+│   ├── 2026-09.md
+│   ├── 2026-10.md
+│   ├── 2026-11.md
+│   └── 2026-12.md
+├── archive/                       # Histórico (no mantener)
+│   ├── technical-docs-2026-12-05/ # 10 docs técnicos anteriores
+│   ├── Seguimiento_StefanyERP.xlsx # Excel original (auditoría 2026-10-19)
+│   ├── ApuntesDocentes_Back.md
+│   ├── MemoriaEngram.md
+│   ├── MemoriaEngram_backup.md
+│   └── datos_sql.md
+├── adr/                           # Decision Records (ADR-0001..0003)
+│   ├── 0001-navegacion-propia.md
+│   ├── 0002-django-vs-express.md
+│   └── 0003-pasarela-csharp.md
+└── [api/, deployment/, payments/, security/, testing/] # Directorios legacy (vacíos/referencia)
+```
+
+---
+
+## 🚀 Inicio Rápido
 
 ```bash
 # 1. Clonar
@@ -49,28 +69,23 @@ npx expo start --web
 
 ---
 
-## 📌 Decisiones clave (ADRs)
+## 📌 Estado Actual del Proyecto (2026-12-05)
 
-| ADR | Título | Estado |
-|-----|--------|--------|
-| [ADR-0001](adr/0001-navegacion-propia.md) | Navegación propia sin React Navigation | Aceptado |
-| [ADR-0002](adr/0002-django-vs-express.md) | Django + PostgreSQL (no Express + MariaDB) | Aceptado |
-| [ADR-0003](adr/0003-pasarela-csharp.md) | Pasarela de pago como microservicio C# | Propuesto |
-
----
-
-## ⚠️ Alertas activas
-
-| ID | Severidad | Descripción | Archivo |
-|----|-----------|-------------|---------|
-| S-01 | CRÍTICA | Escalada de privilegios vía `PUT /api/auth/me/` | [05-SECURITY.md](05-SECURITY.md#S-01) |
-| S-02 | CRÍTICA | Auto-registro como `fabril` | [05-SECURITY.md](05-SECURITY.md#S-02) |
-| P-01 | CRÍTICA | Login no devuelve `usuario` | [08-ROADMAP.md](08-ROADMAP.md#P-01) |
-| P-02 | CRÍTICA | Register contrato roto | [08-ROADMAP.md](08-ROADMAP.md#P-02) |
+| Área | Estado | Detalle |
+|------|--------|---------|
+| **Backend Auth** | ✅ Producción | JWT rotation + blacklist, login/register/me/logout, throttling, validación cuenta activa |
+| **Backend Permisos** | ✅ Producción | `IsFabril`, `IsFabrilOrReadOnly`, `IsOwnerOrFabril` (defensivo) |
+| **Backend Ventas** | ✅ Producción | Ciclo completo: Pedido → Carrito → Confirmado (stock -1 atómico) → Venta + DetalleVenta \| Cancelación (stock +1 una vez) → Venta inactiva |
+| **Backend Compras** | ✅ Producción | `RegistrarCompraView` transaccional, `Decimal`, `get_or_create` stock |
+| **Backend Producción** | ✅ Producción | Órdenes, consumo FIFO insumos, entrada producto terminado, mermas, fases, seguimiento |
+| **Base de Datos** | ✅ Radiografiada | 39 tablas, 144 índices, 6 CHECK, 8 GENERATED, 19 migraciones, `pg_dump` radiografía exacta |
+| **Infra** | ✅ Reproducible | `docker-compose.yml`, `.env.example`, Neon PostgreSQL, Render, Vercel, GitHub Actions CI |
+| **Frontend Bloque 1** | ✅ Completado | app.json, .env, red robusta (api.ts), auth real, modelos tipados, aromas + R2 |
+| **Frontend Bloque 2** | 🔴 Pendiente | Catálogo real, Carrito (Zustand), Checkout, Confirmación, Historial, React Query |
 
 ---
 
-## 🔗 Enlaces útiles
+## 🔗 Enlaces Útiles
 
 - **Repo GitLab:** https://gitlab.com/PueroSoftware/stefany_erp
 - **Landing pública:** https://tajmeel-stefany.vercel.app
@@ -79,10 +94,33 @@ npx expo start --web
 
 ---
 
-## 📝 Cómo contribuir a la documentación
+## 📝 Cómo Contribuir a la Documentación
 
-1. Cada PR **debe** actualizar `CHANGELOG.md` (sección `[No publicado]`).
-2. Decisiones arquitectónicas → nuevo archivo en `adr/`.
-3. Trabajo diario → entrada en `bitacora/YYYY-MM.md`.
-4. Bugs/backlog → actualizar `08-ROADMAP.md` (o crear issue en GitLab).
-5. Commits: `docs: describir qué cambió` (ej. `docs: actualizar roadmap tras corregir P-03`).
+1. **Cambios técnicos** → Editar **solo** `TECHNICAL-DOCUMENTATION.md` + actualizar changelog al final del mismo archivo.
+2. **Decisiones arquitectónicas** → Nuevo archivo en `adr/` (ADR-0004, etc.).
+3. **Trabajo diario / aprendizaje** → Entrada en `bitacora/YYYY-MM.md` (NO es documento técnico).
+4. **Bugs/backlog** → Actualizar sección Roadmap en `TECHNICAL-DOCUMENTATION.md` (o crear issue en GitLab).
+5. **Commits:** `docs: describir qué cambió` (ej. `docs: actualizar roadmap tras corregir P-03`).
+
+---
+
+## ⚡ Comandos de Verificación Rápida
+
+```bash
+# Tests backend (29/29)
+cd backend && .venv/bin/python manage.py test core tests_api -v 2 --settings=config.settings_test
+
+# BD levantada y sincronizada
+docker compose up -d postgres
+cd backend && .venv/bin/python manage.py migrate
+.venv/bin/python manage.py makemigrations --check --dry-run  # → No changes detected
+
+# Radiografía SQL actualizada
+docker exec stefany-postgres pg_dump -U tiendasoap --schema-only TiendaSoap > database/Erp_TiendaSoap.sql
+grep -c 'CREATE INDEX' database/Erp_TiendaSoap.sql      # → 79
+grep -c 'CHECK' database/Erp_TiendaSoap.sql             # → 6
+grep -c 'GENERATED ALWAYS AS' database/Erp_TiendaSoap.sql # → 8
+
+# Frontend typecheck + lint
+cd frontend && npx tsc --noEmit && npm run lint
+```
