@@ -20,27 +20,13 @@
 
 ```
 docs/
-├── TECHNICAL-DOCUMENTATION.md     # ← FUENTE ÚNICA TÉCNICA
+├── TECHNICAL-DOCUMENTATION.md     # ← FUENTE ÚNICA TÉCNICA (74 KB)
 ├── README.md                      # Este índice
-├── bitacora/                      # Registro cronológico mensual (NO técnico)
-│   ├── 2025-11.md
-│   ├── 2026-08.md
-│   ├── 2026-09.md
-│   ├── 2026-10.md
-│   ├── 2026-11.md
-│   └── 2026-12.md
-├── archive/                       # Histórico (no mantener)
-│   ├── technical-docs-2026-12-05/ # 10 docs técnicos anteriores
-│   ├── Seguimiento_StefanyERP.xlsx # Excel original (auditoría 2026-10-19)
-│   ├── ApuntesDocentes_Back.md
-│   ├── MemoriaEngram.md
-│   ├── MemoriaEngram_backup.md
-│   └── datos_sql.md
+├── BITACORA.md                    # Bitácora unificada (meses + días, NO técnico)
 ├── adr/                           # Decision Records (ADR-0001..0003)
 │   ├── 0001-navegacion-propia.md
 │   ├── 0002-django-vs-express.md
 │   └── 0003-pasarela-csharp.md
-└── [api/, deployment/, payments/, security/, testing/] # Directorios legacy (vacíos/referencia)
 ```
 
 ---
@@ -98,7 +84,7 @@ npx expo start --web
 
 1. **Cambios técnicos** → Editar **solo** `TECHNICAL-DOCUMENTATION.md` + actualizar changelog al final del mismo archivo.
 2. **Decisiones arquitectónicas** → Nuevo archivo en `adr/` (ADR-0004, etc.).
-3. **Trabajo diario / aprendizaje** → Entrada en `bitacora/YYYY-MM.md` (NO es documento técnico).
+3. **Trabajo diario / aprendizaje** → Entrada en `BITACORA.md` (apéndice al final, organizado por mes y día, NO es documento técnico).
 4. **Bugs/backlog** → Actualizar sección Roadmap en `TECHNICAL-DOCUMENTATION.md` (o crear issue en GitLab).
 5. **Commits:** `docs: describir qué cambió` (ej. `docs: actualizar roadmap tras corregir P-03`).
 
