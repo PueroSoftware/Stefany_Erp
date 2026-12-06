@@ -654,6 +654,43 @@ docs/
 
 ---
 
+### 2026-12-05 (tarde) — Backend confirmado listo producción + Documentación actualizada + Django Admin fabril
+
+#### Hecho
+- **Backend (Django) confirmado listo para producción** a nivel de código de negocio:
+  - Auth JWT completo (login/register/me/logout, rotation+blacklist, throttling, validación cuenta activa/bloqueada)
+  - Permisos endurecidos (IsFabril, IsOwnerOrFabril defensivo, FormulaProductoViewSet protegido)
+  - Serializers seguros (campos explícitos, read_only_fields en dinero/estado, correlativos generados)
+  - Flujo fabril+ventas A1+B1+C1 (transacciones atómicas, select_for_update, stock idempotente)
+  - Tests: 29/29 OK
+  - Settings prod-ready (SECRET_KEY obligatorio, ALLOWED_HOSTS/CORS por env, HSTS/SSL headers)
+- **Base de Datos (PostgreSQL) lista para producción**: 39 tablas, 19 migraciones, 144 índices, 6 CHECK, 8 GENERATED, radiografía exacta, Docker reproducible, backup previo
+- **Documentación actualizada**:
+  - TECHNICAL-DOCUMENTATION.md: nuevo changelog [0.9.1] con estado real
+  - BITACORA.md: esta entrada
+  - README.md: estructura final 4 ítems
+  - Commits: `d0404ec` (bitácora), `0d30dda` (limpieza), `f51c385` (unificación), `547848e` (consolidación técnica)
+- **Paso a producción real**: documentación del flujo "Opción B" para crear usuario fabril via Django Admin (ver sección abajo)
+
+#### Archivos afectados
+| Archivo | Acción |
+|---------|--------|
+| `docs/TECHNICAL-DOCUMENTATION.md` | +changelog [0.9.1], estado backend/BD listo, pendientes S-11/ops |
+| `docs/BITACORA.md` | +esta entrada |
+| `docs/README.md` | Estructura final (TECHNICAL-DOCUMENTATION.md, README.md, BITACORA.md, adr/) |
+
+#### Decisiones
+1. **Backend/BD listos** — próximos pasos son ops (S-11 rotar credenciales, .env real, gunicorn, CI, backups) + Sprint 3 Frontend
+2. **Opción B (Django Admin)** para usuario fabril: createsuperuser → Admin → editar tipo=fabril/estado=activo/activo=True/is_staff=True
+3. **Footer/UX pendiente** — reducir BarraTabs.tsx, crear skill ux-ui-pwa
+
+#### Pendientes (inmediatos)
+- [x] Commit final de consolidación bitácora → `d0404ec` pushed
+- [ ] **S-11 MANUAL**: Rotar credenciales (DB, R2, JWT) + `git filter-repo` purge
+- [ ] Sprint 3: Frontend Bloque 2 (empezar por Footer → Produccion form → Catálogo real)
+
+---
+
 ## 📅 2026-12-06 EN ADELANTE
 
 > Espacio para registrar trabajo futuro día a día.

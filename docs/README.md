@@ -90,6 +90,61 @@ npx expo start --web
 
 ---
 
+## 🔐 Cómo crear usuario Fabril (Opción B — Django Admin)
+
+> El registro público **siempre** crea `cliente` (S-02). El rol `fabril` se asigna "por dentro" (Admin/shell).
+
+### Pasos exactos
+
+```bash
+# 1. Levantar BD (Docker) si no está arriba
+cd /home/josephpuero/Proyectos/Web/stefany_erp
+docker compose up -d postgres
+
+# 2. Crear superusuario (contraseña HASHEADA automáticamente)
+cd backend
+.venv/bin/python manage.py createsuperuser --correo admin@tiendasoap.com
+# → te pide: nombre, password (oculta)
+
+# 3. Levantar servidor
+.venv/bin/python manage.py runserver 0.0.0.0:8000
+# Admin: http://localhost:8000/admin/
+```
+
+### En el Django Admin (`/admin/`)
+
+1. Inicia sesión con el superusuario recién creado
+2. Ve a **Core → Usuarios**
+3. Edita el usuario `admin@tiendasoap.com` y cambia:
+   - **Tipo** → `fabril`
+   - **Estado** → `activo`
+   - **Activo** → ✅
+   - **Is staff** → ✅ (para que siga entrando al Admin)
+4. Guarda
+
+### Probar en Frontend
+
+```bash
+cd frontend
+npx expo start --web
+# http://localhost:8081
+```
+Inicia sesión con `admin@tiendasoap.com` → te lleva a **Dashboard** + barra tabs fabril (Panel, Inventario, Compras, Produccion, Ventas, Usuarios, Perfil).
+
+> ⚠️ **Trampa:** `createsuperuser` pone `is_staff/is_superuser=True` pero **NO** `tipo=fabril`. Por eso hay que editarlo en el Admin. Para crear **otro** fabril correctamente (con hash): usa el shell:
+```bash
+.venv/bin/python manage.py shell -c "
+from core.models import Usuario
+u = Usuario.objects.create_user(
+    correo='operario@tiendasoap.com', password='Pass12345!',
+    nombre='Operario', tipo='fabril', estado='activo', activo=True
+)
+print(u.id_usuario, u.tipo)
+"
+```
+
+---
+
 ## ⚡ Comandos de Verificación Rápida
 
 ```bash

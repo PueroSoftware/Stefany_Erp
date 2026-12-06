@@ -1436,6 +1436,33 @@ npm run lint              # ESLint 9 flat config: 0 errors (8 warnings pre-exist
 
 > Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) + [SemVer](https://semver.org/lang/es/)
 
+## [0.9.1] - 2026-12-05 — Consolidación bitácora + Backend listo producción + Docs actualizadas
+
+### Corregido — Documentación
+- **Bitácora unificada**: 6 archivos mensuales → 1 solo `BITACORA.md` (32 KB) organizado por mes y día; eliminado `docs/bitacora/` + `docs/archive/` + directorios legacy vacíos (`api/`, `deployment/`, `payments/`, `security/`, `testing/`).
+- **Fuente única técnica**: `TECHNICAL-DOCUMENTATION.md` (74 KB) mantiene todo lo técnico; `README.md` actualizado con estructura final (4 ítems: `TECHNICAL-DOCUMENTATION.md`, `README.md`, `BITACORA.md`, `adr/`).
+- **ADRs preservados**: 3 decisiones arquitectónicas append-only (`adr/0001..0003`).
+
+### Corregido — Backend (Django) — Listo para producción (código de negocio)
+- **Auth JWT completo**: login/register/me/logout, rotation + blacklist (S-06), throttling (S-05), validación cuenta activa/bloqueada (S-04).
+- **Permisos endurecidos**: `IsFabril`, `IsOwnerOrFabril` defensivo (S-15), `FormulaProductoViewSet` protegido (S-03).
+- **Serializers seguros**: campos explícitos + `read_only_fields` en dinero/estado (S-07); `numero_pedido/numero_orden` generados correlativos (S-08).
+- **Flujo fabril+ventas (A1+B1+C1)**: compras/producción/ventas con `transaction.atomic()` + `select_for_update()`; stock descuenta/devuelve 1 vez; cancelación idempotente.
+- **Tests**: 29/29 OK (SQLite in-memory, `settings_test.py`).
+- **Settings prod-ready**: `SECRET_KEY` obligatorio sin fallback, `ALLOWED_HOSTS`/`CORS_ALLOWED_ORIGINS` por env, HSTS/SSL headers (S-12).
+
+### Corregido — Base de Datos (PostgreSQL) — Lista para producción
+- 39 tablas, 19 migraciones aplicadas, 144 índices (79 negocio), 6 CHECK, 8 `GeneratedField` STORED, `fecha_actualizacion` con `auto_now=True`.
+- Radiografía exacta regenerada: `backend/database/Erp_TiendaSoap.sql` (`pg_dump --schema-only`).
+- Docker reproducible: `docker-compose.yml` (volumen `stefany-pgdata`, `restart: unless-stopped`, healthcheck).
+- Backup previo: `backend/database/backups/TiendaSoap_20261204_204939.dump` (local, sin commit).
+
+### Pendientes antes de exponer a internet (ops, no lógica)
+- **S-11 (MANUAL, crítico)**: Rotar credenciales filtradas históricamente (DB password, R2 keys, `SECRET_KEY`) + `git filter-repo` purge.
+- `.env` real de producción (no ejemplo), WSGI/ASGI (gunicorn/uvicorn), `collectstatic`, logging/monitorización, backups automáticos, CI con tests.
+
+---
+
 ## [0.9.0] - 2026-12-05 — Consolidación documental + BD radiografiada
 
 ### Corregido — Consolidación
