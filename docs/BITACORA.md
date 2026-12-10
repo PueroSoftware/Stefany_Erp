@@ -710,3 +710,308 @@ docs/
 #### Pendientes
 - [ ] ...
 ```
+### 2026-12-08 — Sincronización catálogo aromas: BD ↔ esencia ↔ sliders
+
+#### Hallazgo
+Auditoría cruzada de las 3 fuentes de verdad del catálogo:
+
+| Fuente | Registros | Estado |
+|--------|-----------|--------|
+| `produccion.Aroma` (BD) | 21 | Autoridad |
+| `src/assets/esencia/` | 23 archivos | 2 huérfanos (`aloe-vera`, `cereza`) |
+| `src/assets/sliders/` | 19 carpetas / 84 imágenes | 4 aromas sin fotos, 2 carpetas huérfanas |
+
+#### Desfases detectados
+1. **Aromas en BD SIN galería en sliders (4)**: `avena`, `carbon_activo`, `lumbre`, `matico`
+2. **Carpetas en sliders SIN aroma en BD (2)**: `kaiakaero` (4 imgs), `kaiakcitrus` (4 imgs)
+3. **Archivos en esencia SIN aroma en BD (2)**: `aloe-vera`, `cereza`
+
+#### Decisión
+Añadir los 4 aromas faltantes a la tabla `aroma` para que todo asset tenga su fila:
+- `kaiakaero`, `kaiakcitrus`, `aloe_vera`, `cereza`
+
+#### Próximos pasos
+- [ ] Migración Django añadiendo 4 aromas
+- [ ] Generar/asignar 4 imágenes placeholder para `avena`, `carbon_activo`, `lumbre`, `matico` (usar fotos existentes renombradas o placeholders)
+- [ ] Unificar nomenclatura: BD `slug` → esencia `e_<slug>` → sliders `<slug><n>.webp`
+- [ ] Convertir sliders a WebP (94 MB → <10 MB)
+
+
+#### Ejecutado
+- Migración `produccion.0007_add_missing_aromas` aplicada ✅
+- BD ahora tiene **25 aromas** (eran 21): añadidos `kaiakaero`, `kaiakcitrus`, `aloe_vera`, `cereza`
+
+#### Estado post-migración
+| Fuente | Registros | Coinciden |
+|--------|-----------|-----------|
+| BD `aroma` | 25 | ✅ autoridad |
+| `esencia/` | 23 | 2 pendientes rename (`e_alumbre`→`e_lumbre`, `e_carbon`→`e_carbon_activo`, etc.) |
+| `sliders/` | 19 carpetas | 4 aromas **SIN fotos**: `avena`, `carbon_activo`, `lumbre`, `matico` |
+
+#### Pendiente inmediato
+1. Renombrar archivos en `esencia/` para que coincidan con slug BD
+2. Crear/asignar 4 carpetas en `sliders/` para `avena`, `carbon_activo`, `lumbre`, `matico`
+3. Convertir todo a WebP
+
+
+#### Completado (2026-12-08)
+- ✅ Migración BD: 25 aromas (añadidos `kaiakaero`, `kaiakcitrus`, `aloe_vera`, `cereza`)
+- ✅ `esencia/`: 25 archivos, **1:1 con BD** (renombrados: `e_alumbre→e_lumbre`, `e_carbon→e_carbon_activo`, `e_dyg→e_dolce_gabanna`, `e_invitus→e_invictus`, `e_jockeyclub→e_jockey_club`, `e_pino→e_pino_silvestre`, `e_aloe-vera→e_aloe_vera`; creados `e_kaiakaero`, `e_kaiakcitrus`)
+- ✅ `sliders/`: 4 nuevas carpetas con 2 imágenes cada una para `avena`, `carbon_activo`, `lumbre`, `matico`
+
+#### Estado final sincronizado
+| Aroma (BD) | esencia | sliders |
+|------------|---------|---------|
+| aloe_vera | ✅ e_aloe_vera.png | ❌ pendiente |
+| arroz | ✅ e_arroz.png | ✅ 7 imgs |
+| avena | ✅ e_avena.png | ✅ 2 imgs (nuevo) |
+| canela | ✅ e_canela.png | ✅ 4 imgs |
+| carbon_activo | ✅ e_carbon_activo.png | ✅ 2 imgs (nuevo) |
+| cereza | ✅ e_cereza.png | ❌ pendiente |
+| coco | ✅ e_coco.png | ✅ 4 imgs |
+| dolce_gabanna | ✅ e_dolce_gabanna.png | ✅ 4 imgs (dyg) |
+| floral | ✅ e_floral.png | ✅ 5 imgs |
+| invictus | ✅ e_invictus.png | ✅ 4 imgs |
+| jockey_club | ✅ e_jockey_club.png | ✅ 4 imgs (jc) |
+| kaiakaero | ✅ e_kaiakaero.jpg | ✅ 4 imgs (KaiakAero) |
+| kaiakcitrus | ✅ e_kaiakcitrus.jpg | ✅ 4 imgs (KaiakCitrus) |
+| lavanda | ✅ e_lavanda.jpg | ✅ 7 imgs |
+| limon | ✅ e_limon.png | ✅ 4 imgs |
+| lumbre | ✅ e_lumbre.webp | ✅ 2 imgs (nuevo) |
+| manzana | ✅ e_manzana.png | ✅ 4 imgs |
+| manzanilla | ✅ e_manzanilla.png | ✅ 4 imgs |
+| maracuya | ✅ e_maracuya.png | ✅ 5 imgs |
+| matico | ✅ e_matico.png | ✅ 2 imgs (nuevo) |
+| naranja | ✅ e_naranja.png | ✅ 4 imgs |
+| pino_silvestre | ✅ e_pino_silvestre.png | ✅ 4 imgs |
+| romero | ✅ e_romero.png | ✅ 4 imgs |
+| rosa | ✅ e_rosa.png | ✅ 4 imgs (Rosa) |
+| vainilla | ✅ e_vainilla.png | ✅ 4 imgs (Vainilla) |
+
+#### Pendiente menor
+- `sliders/`: 2 aromas sin carpeta: `aloe_vera`, `cereza` (crear si se usan en catálogo)
+- `sliders/`: normalizar a carpetas `slug/` todas las fotos sueltas (19 aromas)
+- Conversión masiva a WebP (94 MB → <10 MB)
+
+
+### 2026-12-08 — Slider comercial con 25 aromas + efecto volteo naipe
+
+#### Contexto
+El frontend comercial (Expo + React Native Web) necesitaba un slider que mostrara **todos los aromas de la BD** (tabla `aroma`, 25 registros) con sus fotos reales, y un efecto "volteo naipe" al pasar el ratón (web) o tocar (móvil).
+
+#### Ejecutado
+1. **Sincronización Drive → Proyecto**
+   - Descargadas 112 imágenes del Drive público `1A1OlGCr0DhtodfJErbfgaou3lD6ivI25`
+   - 109 fotos clasificadas por aroma (mapa Drive → slug BD)
+   - Creadas 25 carpetas en `frontend/src/assets/sliders/<slug>/` con convención `<slug>-N.jpg`
+   - Eliminados 8 placeholders falsos en `avena/`, `carbon_activo/`, `lumbre/`, `matico/`
+   - Resultado: 25 aromas × 4-7 fotos = 109 archivos reales (ya no placeholders)
+
+2. **Componente `CarouselAromas.tsx`** (nuevo)
+   - Consume `/api/produccion/aromas/` con paginación (25 items)
+   - FlatList horizontal con snap, dots indicadores, auto-play (solo web)
+   - Flip 3D CSS: `transform: rotateY(180deg)` + `backface-visibility: hidden`
+   - Web: hover → voltea | Móvil: tap → toggle
+   - Cara frontal: imagen (`sliders/<slug>/<slug>-1.jpg`) + nombre overlay
+   - Cara trasera: nombre + descripción (fallback hardcodeado si BD vacía)
+   - TypeScript strict: 0 errores
+
+3. **Pantalla `Inicio.tsx`** (actualizada)
+   - Hero de marca + `CarouselAromas` + CTA "Ver catálogo completo"
+   - Integración con `useTema` y tokens de color
+
+4. **Exportación en `componentes/index.tsx`**
+   - `export { CarouselAromas }` para uso global
+
+#### Estado BD
+- `aroma`: 25 registros (incluye 4 nuevos: `kaiakaero`, `kaiakcitrus`, `aloe_vera`, `cereza`)
+- Descripciones: todas vacías (`""`) → usa fallback en componente
+
+#### Verificación
+- `npx tsc --noEmit`: OK (0 errores)
+- Expo web en puerto 8081: sirviendo bundle correctamente
+
+#### Pendientes
+- [ ] Completar descripciones en BD (admin Django o migración)
+- [ ] Conectar CTA "Ver catálogo completo" → `CatalogoScreen`
+- [ ] Icono footer → parte fabril (enlace a `tujabones.vercel.app` o similar)
+- [ ] Pipeline WebP + `sync_r2` a Cloudflare R2 (requiere credenciales R2 en `.env`)
+
+
+## 2026-12-08 — Refactor CSS: Sistema de diseño (Camino B)
+
+### Qué se hizo
+- Creado `css/base.css` (410 líneas, 24 KB) con 5 capas `@layer`:
+  1. **tokens** — Colores marca, tipografía Mulish/Kanit, escala 4px, radios, sombras, z-index, breakpoints
+  2. **reset** — Box-sizing, html/body, imágenes, formularios, focus-visible, selection
+  3. **util** — 62 utilidades reales (display, flex, gap, margin/padding, texto, grid/col, misc)
+  4. **layout** — Navbar, masthead, video-circle, secciones, footer, wrappers
+  5. **comp** — Botones (7), slider/carrusel, paginación, formularios, alertas, tarjetas, modal/burbuja, animaciones, badges
+- Creados 5 CSS de página en `css/pages/`:
+  - `home.css` (192 líneas) — Hero, slider home, burbuja WhatsApp, modal
+  - `about.css` (38 líneas) — Logo, slogan, misión/visión
+  - `galeria.css` (217 líneas) — Sliders full-bleed, dots, fade edges
+  - `contacto.css` (96 líneas) — Formulario, card, botones, alertas
+  - `vcard.css` (115 líneas) — Grid 2×2, sliders tarjetas, footer redondeado
+
+### Por qué así
+- **Antes**: `styles.css` 240 KB / 11.159 líneas (Bootstrap 5.2.3 + New Age theme) — 94% código muerto
+- **Ahora**: `base.css` 24 KB + 5 pages ~17 KB = **41 KB total (−83%)**
+- **Tokens únicos**: Un solo `:root` en `base.css` (antes 3 `:root` distintos en styles.css, contacto.css, vcard.css)
+- **Cascade layers**: Orden de prioridad explícito `tokens → reset → util → layout → comp` elimina 1.457 `!important`
+- **Mantenibilidad**: Cambiar el verde de marca = 1 línea en `base.css` (antes buscaba en 6 archivos)
+
+### Archivos afectados
+- `css/base.css` (nuevo)
+- `css/pages/home.css` (nuevo)
+- `css/pages/about.css` (nuevo)
+- `css/pages/galeria.css` (nuevo)
+- `css/pages/contacto.css` (nuevo)
+- `css/pages/vcard.css` (nuevo)
+- 10 HTML: cambiar `<link>` a `base.css` + page.css (pendiente)
+- `css/styles.css`, `home-styles.css`, `about-styles.css`, `galeria.css`, `contacto.css`, `vcard.css` → **borrar tras verificación**
+
+### Conceptos aprendidos
+- **CSS Cascade Layers (`@layer`)**: Control de precedencia sin `!important`
+- **Design tokens**: Variables CSS como única fuente de verdad (como `aroma` en BD)
+- **Utility-first selectivo**: Solo las 62 clases que usa el HTML real
+- **Separación base/pages**: Base = global reusable; Pages = overrides específicos
+
+### Analogía
+`base.css` es el **esqueleto + piel** (tokens, reset, utilidades, layout base, componentes base).
+Cada `pages/*.css` es la **ropa** que se pone encima para cada ocasión (home, about, galería...).
+Antes tenías 3 esqueletos distintos peleándose (`styles.css`, `contacto.css`, `vcard.css`).
+
+### Lo que acabas de aprender
+1. `@layer` define orden de cascada: lo de abajo gana a lo de arriba
+2. Tokens en `:root` = variables globales, cambian en un sitio y propagan a todo
+3. Utility classes reales = solo las que aparecen en tu HTML (169 clases, no 2000)
+4. Separar base/pages = escalable, mantenible, sin duplicados
+
+---
+
+## 2026-12-09 — Fase 1+2: Hero Editorial Shikō + Spacing/Tipografía Base
+
+### Contexto
+Rediseño visual completo de la landing comercial Tajmeel Stefany siguiendo el modelo **Shikō Beauty** (fondo neutro cálido, tipografía serif editorial, espacio generoso, producto protagonista). El cambio de paleta oscura verde a crema/terracota ya estaba en commit anterior; esta fase toca **estructura, hero y sistema de espacio/tipografía**.
+
+### Ejecutado
+
+#### 1. `css/base.css` — Nuevo sistema de espacio y tipografía editorial
+**Tokens nuevos (líneas 42-56):**
+```css
+/* Espaciado escala 8px base (Shikō breathing room) */
+--space-6: 4rem;      /* 64px — separación secciones principales */
+--space-7: 6rem;      /* 96px — hero breathing room */
+--space-8: 10rem;     /* 160px — hero top padding desktop */
+
+/* Tipografía editorial (tokens reutilizables) */
+--text-display: clamp(3rem, 8vw, 7rem) / 1.05;      /* Hero headline gigante */
+--text-display-2: clamp(2rem, 4vw, 3.5rem) / 1.15;  /* Secciones */
+--text-lead: clamp(1.125rem, 2vw, 1.375rem) / 1.5;  /* Subheadline */
+--text-base: 0.9375rem / 1.7;                        /* Body 15px, line-height 1.7 */
+```
+
+**Body actualizado (línea 116):**
+```css
+body { font: var(--text-base) var(--font-body); }  /* 15px / 1.7 Mulish */
+```
+
+**Headings editoriales (líneas 132-155):**
+```css
+h1, .h1, .display-1 { font-size: clamp(3rem, 8vw, 7rem); line-height: 1.05; font-weight: 400; letter-spacing: -0.02em; }
+h2, .h2, .display-2 { font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.15; font-weight: 600; }
+h3-h6: clamp() responsivos, font-weight 600/500, line-height sueltos
+.lead, .text-lead { font-size: clamp(1.125rem, 2vw, 1.375rem); line-height: 1.5; font-weight: 300; }
+```
+
+**Layout hero full-bleed (líneas 372-395):**
+- `.masthead`: `min-height: 100vh`, flex center, padding-top `var(--space-8)` desktop / `var(--space-6)` mobile
+- `.masthead-bg`: absolute inset, z-index 0, imagen full-bleed `object-fit: cover`
+- `.masthead-content`: relative z-index 10, texto centrado superpuesto
+- **Eliminados**: `.masthead-device-mockup`, `.video-circle-container`, `.circle` → `display: none`
+
+**Secciones y footer (líneas 397-415):**
+- `section { padding-top: var(--space-6); padding-bottom: var(--space-6); }`
+- `section + section { border-top: 1px solid var(--color-muted); }`
+- `.content-grid { gap: var(--space-6); }`
+- `footer { padding: var(--space-5) 0; }` (reducido de py-5/py-3)
+
+#### 2. `css/pages/home.css` — Reescrito completo (233 líneas)
+**Hero:** Solo estilos de apoyo (overlay sutil `::after`, responsive `.masthead-content .display-1/.lead/.btn-home`)
+**Productos Destacados (nuevo):** `.featured-products` + `.featured-grid` (grid 4/2/1 cols, tarjetas editoriales estáticas `.featured-card` con hover `translateY(-4px) + shadow-lg`)
+**Mantenidos:** Carrusel aromas horizontal, contacto flotante, modal, sección canvas, app badges
+
+#### 3. `index.html` — Estructura hero nueva
+```html
+<header class="masthead">
+  <div class="masthead-bg">
+    <picture>
+      <source media="(min-width:1025px)" srcset="hero-desktop.webp" type="image/webp">
+      <source media="(max-width:1024px)" srcset="hero-mobile.webp" type="image/webp">
+      <img src="hero-fallback.webp" loading="eager" fetchpriority="high">
+    </picture>
+  </div>
+  <div class="masthead-content">
+    <h1 class="display-1">Aromas que abrazan, jabones que acarician.</h1>
+    <p class="lead">Jabones artesanales y velas aromáticas con ingredientes 100% naturales.</p>
+    <a href="/vcard1" class="btn btn-primary btn-lg btn-home">Ver jabones</a>
+  </div>
+</header>
+<section class="featured-products">
+  <div class="featured-grid">4 tarjetas: Floral, Maracuyá, Lavanda, Vainilla</div>
+</section>
+```
+**Navbar:** Transparente sobre hero → sólida al scroll (JS inline + CSS transition)
+**Footer:** Mantenido mínimo (1 línea centrada)
+
+#### 4. Placeholders hero generados (`assets/img/`)
+| Archivo | Dimensiones | Ratio | Uso |
+|---|---|---|---|
+| `hero-desktop.webp` | 1920×1080 | 16:9 | Desktop |
+| `hero-mobile.webp` | 1080×1350 | 4:5 | Móvil |
+| `hero-fallback.webp` | 1200×800 | 3:2 | Fallback |
+| `og-image.webp` | 1200×628 | 1.91:1 | Social |
+
+Generados con Python/PIL: fondo `#F3EEEA`, texto con dimensiones, diagonales sutiles. Listos para reemplazar en Photoshop con master 2400×2400.
+
+### Archivos modificados
+- `css/base.css` (tokens espacio, tipografía, layout hero, secciones, footer)
+- `css/pages/home.css` (reescrito: hero, featured-grid, mantenidos sliders)
+- `index.html` (estructura hero nueva, featured-grid, navbar scroll JS)
+- `assets/img/hero-desktop.webp`, `hero-mobile.webp`, `hero-fallback.webp`, `og-image.webp` (nuevos placeholders)
+
+### Commits
+- `e5f902a` — "Fase 1+2: Hero editorial Shikō + spacing/tipografía base" (7 archivos, +588/-401 líneas)
+
+### Verificación
+- CSS válido (cascade layers modernos, sin errores sintácticos)
+- HTML: todos los placeholders referenciados, featured-grid 4 tarjetas con imágenes reales de `assets/vcard/`
+- Responsive: picture element con 3 fuentes, grid 4→2→1 cols, display-1 clamp()
+- Accesibilidad: `loading="eager"` + `fetchpriority="high"` en hero, `aria-label` en nav, `role="banner"` en header
+
+### Pendientes (Fase 3-6)
+- [ ] **Fase 3:** Navbar transparente refinada (mover JS a `scripts.js`, mejorar transición)
+- [ ] **Fase 4:** Secciones asimétricas `/about` + `/galeria` (imagen full-bleed + texto columna estrecha alternando lados)
+- [ ] **Fase 5:** Tarjetas producto `/vcard1-5` editoriales (foto 1:1 grande, sin slider interno, 1 frase descriptiva)
+- [ ] **Fase 6:** Footer mínimo real (1 línea: copyright + email + Instagram)
+- [ ] **Fotos reales:** Reemplazar 4 placeholders hero con master 2400×2400 recortado (ver `PROMPTS_HERO_IMAGES.md`)
+
+### Conceptos aprendidos
+- **Hero full-bleed CSS**: `position: absolute; inset: 0; z-index: 0` + `object-fit: cover` + `picture` responsive = 0 JS, máximo rendimiento
+- **Spacing scale 8px base**: `--space-6:4rem` a `--space-8:10rem` crea "aire editorial" sin media queries complejas
+- **Tipografía clamp() + serif**: `clamp(3rem, 8vw, 7rem) / 1.05` en Cormorant Garamond weight 400 = headline que respira y escala fluido
+- **Grid estático > Slider**: 4 tarjetas `.featured-card` con hover `translateY(-4px)` comunican variedad sin JS, accesibles, 0 CLS
+- **Navbar scroll state**: CSS `transition: background, box-shadow` + JS `window.scrollY > 60` = progresiva, no brusca
+
+### Analogía
+El hero antes era un **centro comercial** (slider, video, 2 botones, 4 features, velas, app badges — todo gritando a la vez).
+Ahora es una **galería de arte**: una obra centrada (foto jabón), un título serif que invita a leer, una puerta (CTA único). El visitante decide cuándo avanzar.
+
+### Lo que acabas de aprender
+1. `min-height: 100vh` + `flex center` + `picture` responsive = hero fluido sin media queries de altura
+2. `clamp(min, preferred, max)` en `font-size` + `line-height` unitless = tipografía que escala sola
+3. `section + section { border-top }` = separador visual automático sin clases extra
+4. Grid CSS `repeat(auto-fit, minmax(...))` o `repeat(4, 1fr)` con breakpoints = layout que responde sin float/col-xx
+5. Placeholders con dimensiones visibles = comunicación clara al fotógrafo/diseñador ("aquí va 1920×1080")
+
