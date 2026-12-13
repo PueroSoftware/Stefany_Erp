@@ -51,3 +51,6 @@ backend/media_webp/
 
 # ===== Database backups =====
 backend/database/backups/*.dump
+
+# ===== Recursos Técnicos (design assets, no código) =====
+RecursosTecnicos/
