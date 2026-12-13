@@ -1,54 +1,48 @@
 import React from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useAuth, useIsFabril } from "../contexto/ContextoAuth";
+import { useAuth, useIsFabril } from "../features/auth";
 import { useNavegacion, NombrePantalla } from "./ContextoNavegacion";
 import { BarraTabs, ES_RAIZ_CLIENTE, ES_RAIZ_FABRIL } from "./BarraTabs";
 import { colores } from "../tema/colores";
 
 // ── Pantallas de autenticación ──────────────────────────────────────────────
-import { LoginScreen } from "../pantallas/Login";
-import { RegisterScreen } from "../pantallas/Register";
+import { LoginScreen, RegisterScreen } from "../features/auth";
 
 // ── Pantallas de cliente ────────────────────────────────────────────────────
-import { CatalogoScreen } from "../pantallas/Catalogo";
-import { DetalleImagenScreen } from "../pantallas/DetalleImagen";
-import { CarritoScreen } from "../pantallas/Carrito";
-import { CheckoutScreen } from "../pantallas/Checkout";
-import { ConfirmacionScreen } from "../pantallas/Confirmacion";
-import { HistorialScreen } from "../pantallas/Historial";
+import { HomeScreen, CatalogScreen, ProductDetailScreen } from "../features/catalog";
+import { CartScreen, CheckoutScreen, ConfirmationScreen } from "../features/cart";
+import { PaymentScreen, DeliveryScreen, HistoryScreen } from "../features/orders";
 
 // ── Pantalla compartida (cliente y fabril) ──────────────────────────────────
-import { PerfilScreen } from "../pantallas/Perfil";
+import { ProfileScreen } from "../features/profile";
 
 // ── Pantallas fabriles (Fase 4) ─────────────────────────────────────────────
-import { DashboardScreen } from "../pantallas/Dashboard";
-import { InventarioScreen } from "../pantallas/Inventario";
-import { ComprasScreen } from "../pantallas/Compras";
-import { ProduccionScreen } from "../pantallas/Produccion";
-import { VentasScreen } from "../pantallas/Ventas";
-import { UsuariosScreen } from "../pantallas/Usuarios";
+import { DashboardScreen, InventoryScreen, PurchasesScreen, ProductionScreen, SalesScreen, UsersScreen } from "../features/fabril";
 
 // Mapa de pantallas por rol. Si la pantalla actual no existe en el mapa del
 // rol activo, caemos a la raíz correspondiente (catálogo / dashboard).
 const PANTALLAS_CLIENTE: Partial<Record<NombrePantalla, React.ComponentType>> = {
-  catalogo: CatalogoScreen,
-  detalleImagen: DetalleImagenScreen,
-  carrito: CarritoScreen,
+  inicio: HomeScreen,
+  catalogo: CatalogScreen,
+  detalleProducto: ProductDetailScreen,
+  carrito: CartScreen,
   checkout: CheckoutScreen,
-  confirmacion: ConfirmacionScreen,
-  historial: HistorialScreen,
-  perfil: PerfilScreen,
+  confirmacion: ConfirmationScreen,
+  historial: HistoryScreen,
+  perfil: ProfileScreen,
+  pago: PaymentScreen,
+  entrega: DeliveryScreen,
 };
 
 const PANTALLAS_FABRIL: Partial<Record<NombrePantalla, React.ComponentType>> = {
   dashboard: DashboardScreen,
-  inventario: InventarioScreen,
-  compras: ComprasScreen,
-  produccion: ProduccionScreen,
-  ventas: VentasScreen,
-  usuarios: UsuariosScreen,
-  perfil: PerfilScreen,
+  inventario: InventoryScreen,
+  compras: PurchasesScreen,
+  produccion: ProductionScreen,
+  ventas: SalesScreen,
+  usuarios: UsersScreen,
+  perfil: ProfileScreen,
 };
 
 export function AppRoutes() {
@@ -72,7 +66,7 @@ export function AppRoutes() {
 
   // Con sesión: resolvemos la pantalla contra el mapa del rol.
   const mapa = esFabril ? PANTALLAS_FABRIL : PANTALLAS_CLIENTE;
-  const PantallaActual = mapa[pantalla] ?? (esFabril ? DashboardScreen : CatalogoScreen);
+  const PantallaActual = mapa[pantalla] ?? (esFabril ? DashboardScreen : CatalogScreen);
   const raices = esFabril ? ES_RAIZ_FABRIL : ES_RAIZ_CLIENTE;
   const esRaiz = raices.includes(pantalla);
 

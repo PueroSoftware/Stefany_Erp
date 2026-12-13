@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Tienda Jabones",
+    "slug": "tienda-jabones-cliente",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./src/assets/marca/logo.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./src/assets/hero.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FAF8F5"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.tiendajabones.cliente"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./src/assets/marca/logo.png",
+        "backgroundColor": "#FAF8F5"
+      },
+      "package": "com.tiendajabones.cliente"
+    },
+    "web": {
+      "favicon": "./src/assets/marca/logo.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-asset",
+      "expo-status-bar"
+    ]
+  }
+}

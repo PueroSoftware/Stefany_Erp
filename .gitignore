@@ -48,3 +48,6 @@ web-build/
 !.env.example
 !.env.example.*
 backend/media_webp/
+
+# ===== Database backups =====
+backend/database/backups/*.dump

@@ -3,6 +3,7 @@ from .models import (
     Aroma,
     Color,
     Presentacion,
+    ProductoAroma,
     ProductoTerminado,
     FormulaProducto,
     FaseProduccion,
@@ -40,6 +41,12 @@ class ProductoTerminadoAdmin(admin.ModelAdmin):
     list_display = ("id_producto", "codigo_producto", "nombre", "aroma", "peso", "tipo", "stock_disponible", "precio_venta", "activo")
     search_fields = ("nombre", "codigo_producto", "id_producto")
     list_filter = ("aroma", "peso", "tipo", "activo")
+
+
+@admin.register(ProductoAroma)
+class ProductoAromaAdmin(admin.ModelAdmin):
+    list_display = ("id_producto_aroma", "id_producto", "id_aroma", "activo")
+    list_filter = ("activo",)
 
 
 @admin.register(FormulaProducto)

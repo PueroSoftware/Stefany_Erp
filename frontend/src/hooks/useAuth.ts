@@ -1,1 +1,1 @@
-export { useAuth, useIsFabril, useIsAuthenticated } from "../contexto/ContextoAuth";
+export { useAuth, useIsFabril, useIsAuthenticated } from "../features/auth";

@@ -1,0 +1,14 @@
+# dependencies
+node_modules/
+
+# Build output
+dist/
+
+# TypeScript
+*.tsbuildinfo
+
+# Local env
+.env*.local
+
+# OS
+.DS_Store

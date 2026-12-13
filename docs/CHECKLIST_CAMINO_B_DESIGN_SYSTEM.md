@@ -110,23 +110,32 @@
 - [ ] Mejorar transición: `backdrop-filter: blur(8px)` en estado scrolled
 - [ ] Aria-expanded en toggler móvil
 
-### 6.2 Fase 4 — Secciones asimétricas `/about` + `/galeria` (2 h)
+### 6.2 Fase 4 — Secciones asimétricas `/galeria` ✅ **COMPLETADA** (2026-12-10)
+- [x] Hero masthead full-bleed (reutiliza hero images existentes, 60vh)
+- [x] 5 secciones por familia (Clásicos, Frutales, Herbales, Cereales y Tierra, Tipo Perfume)
+- [x] Layout asimétrico 60/40 alternando lados (imagen ↔ texto)
+- [x] Columna texto `max-width: 45ch` (legibilidad editorial)
+- [x] Lista aromas con bullets terracota, grid 2 cols tablet
+- [x] Botón secundario por familia → vcard correspondiente
+- [x] Footer actualizado: logo Pucusoft nuevo, link `pucusoft.pages.dev`, clase `.footer-logo`
+- [x] Navbar idéntica a home (transparente → sólida al scroll)
+
+### 6.3 Fase 4b — Secciones asimétricas `/about` (pendiente)
 - [ ] `/about`: filas alternadas (imagen full-bleed izquierda → texto derecha → siguiente inversa)
 - [ ] Texto en columna estrecha `max-width: 45ch`
-- [ ] `/galeria`: misma estructura asimétrica por aroma (foto grande + descripción)
 
-### 6.3 Fase 5 — Tarjetas producto `/vcard1-5` editoriales (3 h)
+### 6.4 Fase 5 — Tarjetas producto `/vcard1-5` editoriales (3 h)
 - [ ] Grid responsive: 1 col móvil / 2 tablet / 3-4 desktop
 - [ ] Tarjeta: foto 1:1 o 4:5 **grande** (sin slider interno)
 - [ ] Nombre serif mediano + 1 frase descriptiva body pequeño
 - [ ] Precio + botón discreto (secundario)
 - [ ] JSON-LD `Product`/`ItemList` mantenido
 
-### 6.4 Fase 6 — Footer mínimo real (15 min)
+### 6.5 Fase 6 — Footer mínimo real (15 min)
 - [ ] 1 línea centrada: `© 2025 Pucusoft · tajmeelstefany@email.com · @stepha7554`
 - [ ] Eliminar badge Pucusoft, redes redundantes
 
-### 6.5 Fase 7 — Fotos reales hero (cuando estén listas)
+### 6.6 Fase 7 — Fotos reales hero (cuando estén listas)
 - [ ] Master 2400×2400 px, 300 dpi, fondo `#FAF7F5`, producto centrado zona segura 1680×1680
 - [ ] Recortes automáticos → sobrescribir 4 placeholders
 - [ ] `git add assets/img/*.webp && git commit -m "Hero photos reales" && git push`
@@ -163,21 +172,22 @@
 
 | Archivo | Estado | Commit |
 |---|---|---|
-| `css/base.css` | ✅ Completo (tokens, reset, util, layout, comp) | `e5f902a` |
+| `css/base.css` | ✅ Completo (tokens, reset, util, layout, comp, .footer-logo) | `8871697` |
 | `css/pages/home.css` | ✅ Completo (hero, featured-grid, sliders) | `e5f902a` |
 | `css/pages/about.css` | ✅ Mínimo (logo, slogan, misión/visión) | `e5f902a` |
-| `css/pages/galeria.css` | ✅ Sliders full-bleed | `e5f902a` |
+| `css/pages/galeria.css` | ✅ **Editorial Shikō** (5 familias, layout asimétrico, sin sliders) | `8128b48` |
 | `css/pages/contacto.css` | ✅ Formulario | `e5f902a` |
 | `css/pages/vcard.css` | ✅ Grid 2×2 tarjetas | `e5f902a` |
-| `index.html` | ✅ Hero + featured-grid + navbar scroll | `e5f902a` |
+| `index.html` | ✅ Hero + featured-grid + navbar scroll + footer actualizado | `8871697` |
 | `about.html` | ✅ Fonts actualizadas | `e5f902a` |
-| `galeria.html` | ✅ Fonts actualizadas | `e5f902a` |
+| `galeria.html` | ✅ **Editorial completa** (hero + 5 familias + footer) | `8128b48` |
 | `contacto.html` | ✅ Fonts + bootstrap-icons | `e5f902a` |
 | `gracias.html` | ✅ Fonts | `e5f902a` |
 | `vcard1-5.html` | ✅ Fonts + bootstrap-icons | `e5f902a` |
-| `assets/img/hero-*.webp` | ✅ 4 placeholders generados | `e5f902a` |
+| `assets/img/hero-*.webp` | ✅ 4 placeholders + 1 JPG optimizados (172 KB total) | `1941437` |
+| `assets/img/LogoPucusoft.webp` | ✅ Logo footer nuevo (120×120, 7 KB) | `8871697` |
 | `PROMPTS_HERO_IMAGES.md` | ✅ Prompts + specs | `e5f902a` |
-| `js/scripts.js` | ⚠️ Navbar scroll inline (mover en Fase 3) | `e5f902a` |
+| `js/scripts.js` | ⚠️ Navbar scroll inline + slider population (Fase 3) | `a64c20a` |
 
 ---
 

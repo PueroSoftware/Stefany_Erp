@@ -6,6 +6,7 @@ import { colores } from "../tema/colores";
 
 // Definicion de tabs. Cada tab es una pantalla RAIZ (usa reemplazar, no navegar).
 const TABS_CLIENTE: { nombre: NombrePantalla; icono: keyof typeof Ionicons.glyphMap; etiqueta: string }[] = [
+  { nombre: "inicio", icono: "home-outline", etiqueta: "Inicio" },
   { nombre: "catalogo", icono: "grid-outline", etiqueta: "Catalogo" },
   { nombre: "carrito", icono: "cart-outline", etiqueta: "Carrito" },
   { nombre: "historial", icono: "time-outline", etiqueta: "Historial" },

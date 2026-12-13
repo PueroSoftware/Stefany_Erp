@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status, viewsets, filters
+from rest_framework.decorators import action
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
@@ -33,6 +34,7 @@ from .serializers import (
     MermaProduccionSerializer,
     OrdenProduccionSerializer,
     PresentacionSerializer,
+    ProductoCatalogoSerializer,
     ProductoTerminadoSerializer,
     SeguimientoProduccionSerializer,
     RegistrarProduccionInputSerializer,
@@ -42,12 +44,40 @@ from .serializers import (
 class ProductoTerminadoViewSet(viewsets.ModelViewSet):
     queryset = ProductoTerminado.objects.all()
     serializer_class = ProductoTerminadoSerializer
-    permission_classes = [IsFabrilOrReadOnly]
+    permission_classes = [IsFabrilOrReadOnly]   # GET público, escritura solo fabril
     # B1: filtros para el catálogo público de clientes
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ["aroma", "peso", "tipo"]
     search_fields = ["nombre", "descripcion"]
     ordering_fields = ["precio_venta", "stock_disponible", "nombre"]
+
+    def get_queryset(self):
+        """Precarga relaciones para evitar el problema N+1.
+        select_related → JOIN en la misma consulta (peso, color).
+        prefetch_related → consulta aparte en lote (aromas de todos).
+        Sin esto: 1 consulta + 25 más (una por producto)."""
+        return (
+            super().get_queryset()
+            .select_related("peso", "color")
+            .prefetch_related("aromas_permitidos__id_aroma")
+        )
+
+    def get_serializer_class(self):
+        """Un ViewSet, dos serializers según la acción:
+        - 'catalogo'  → ProductoCatalogoSerializer (público, sin costo)
+        - resto (list/create/update) → ProductoTerminadoSerializer (gestión)"""
+        if self.action == "catalogo":
+            return ProductoCatalogoSerializer
+        return ProductoTerminadoSerializer
+
+    @action(detail=False, methods=["get"])
+    def catalogo(self, request):
+        """GET /api/produccion/productos-terminados/catalogo/
+        Catálogo de tienda: solo productos activos, paginados (20/pág)."""
+        queryset = self.filter_queryset(self.get_queryset().filter(activo=True))
+        page = self.paginate_queryset(queryset)
+        serializer = self.get_serializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
 
 
 class FormulaProductoViewSet(viewsets.ModelViewSet):

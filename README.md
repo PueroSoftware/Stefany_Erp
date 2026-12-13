@@ -1,7 +1,7 @@
 # 🧼 ERP TiendaSoap (Stefany ERP)
 
 > **Sistema Integral ERP** para Control de Producción Artesanal de Jabones + E-Commerce Full-Stack  
-> **Versión:** 0.8.0 | **Estado:** Backend funcional • Frontend en desarrollo • Docs unificadas
+> **Versión:** 1.0.0 | **Estado:** Backend listo producción • **Fase 2 Frontend Comercial COMPLETA** • Docs unificadas
 
 ---
 
@@ -10,12 +10,12 @@
 **ERP TiendaSoap** conecta la administración industrial en planta (materias primas, fórmulas, producción, compras) con la venta directa al cliente final (catálogo, carrito, checkout, pagos).
 
 ### Módulos Principales
-| Módulo | Descripción |
-|--------|-------------|
-| **Producción & Recetas** | Materias primas, fórmulas, órdenes, lotes, mermas |
-| **Inventario** | Stock tiempo real, trazabilidad, alertas mínimo |
-| **Compras** | Proveedores, facturas, recepción, stock entrada |
-| **E-Commerce** | Catálogo, carrito, checkout, pagos, envíos |
+| Módulo | Descripción | Estado |
+|--------|-------------|--------|
+| **Producción & Recetas** | Materias primas, fórmulas, órdenes, lotes, mermas | ✅ Backend completo |
+| **Inventario** | Stock tiempo real, trazabilidad, alertas mínimo | ✅ Backend completo |
+| **Compras** | Proveedores, facturas, recepción, stock entrada | ✅ Backend completo |
+| **E-Commerce (Fase 2)** | Catálogo, carrito, checkout, pagos, envíos, historial | ✅ **Frontend completo (Fase 2)** |
 
 ---
 
@@ -48,19 +48,19 @@ stefany_erp/
 │   ├── produccion/             # productos, fórmulas, órdenes, catálogos
 │   ├── ventas/                 # pedidos, carrito, ventas, pagos, envíos
 │   ├── database/               # Erp_TiendaSoap.sql (dump histórico)
-│   ├── tests_api.py            # 10 tests integración (auth + storage)
+│   ├── tests_api.py            # 29 tests integración (auth + storage + ventas)
 │   └── manage.py
 ├── frontend/                   # Expo SDK 57 + React 19 + TS
 │   ├── src/
-│   │   ├── pantallas/          # 16 pantallas (10 cliente + 6 fabril)
+│   │   ├── pantallas/          # 25 pantallas (15 cliente + 10 fabril) — **Fase 2 completa**
 │   │   ├── navegacion/         # ContextoNavegacion + AppRoutes + BarraTabs
-│   │   ├── servicio/           # api.ts, auth.ts, fabril.ts
-│   │   ├── contexto/           # ContextoAuth
+│   │   ├── servicio/           # api.ts, auth.ts, fabril.ts, pagos.ts
+│   │   ├── contexto/           # ContextoAuth + CarritoStore (Zustand + AsyncStorage)
 │   │   ├── tema/               # colores, tipografia, ThemeProvider
-│   │   ├── componentes/        # Header, Card, Button, Input, Chips
-│   │   ├── models/             # usuario.ts
+│   │   ├── componentes/        # Header, Card, Button, Input, Chips, imagenProducto
+│   │   ├── models/             # usuario.ts, paginacion.ts, producto.ts, pedido.ts, inventario.ts
 │   │   └── hooks/              # useAuth
-│   ├── assets/                 # imágenes, fuentes
+│   ├── assets/                 # imágenes, fuentes (p_100gr.png, p_75gr.png, p_animalitos.png, p_huellitas.png, p_piecitos.png)
 │   ├── app.json, package.json, tsconfig.json
 ├── docs/                       # 📚 Documentación unificada
 │   ├── README.md               # Este índice
@@ -154,13 +154,13 @@ npx expo start --android  # o --ios
 
 ## 🗺️ Roadmap Resumido
 
-| Sprint | Foco | Entregables Clave |
-|--------|------|-------------------|
-| **0** | Fundamentos críticos | Fixes P-01..P-04, S-01..S-05, rotar credenciales |
-| **1** | Contratos + Carrito/Checkout | Carrito Zustand, Checkout real, Catalogo fix, React Query |
-| **2** | Seguridad + Calidad | Cabeceras, throttling, logout+blacklist, componentes compartidos |
-| **3** | **Pasarela Pagos (C#)** | MercadoPago sandbox, HMAC, idempotencia, deploy Render |
-| **4** | Deploy + Docs | Render + Neon + Vercel, CI/CD, OpenAPI, runbooks |
+| Sprint | Foco | Entregables Clave | Estado |
+|--------|------|-------------------|--------|
+| **0** | Fundamentos críticos | Fixes P-01..P-04, S-01..S-05, rotar credenciales | 🔄 En progreso (S-11 pendiente) |
+| **1** | **Fase 2 Frontend Comercial** | Carrito Zustand, Checkout real, Catálogo real, DetalleProducto, Pago, Entrega, Historial, React Query | ✅ **COMPLETADO** (2026-12-10) |
+| **2** | Seguridad + Calidad | Cabeceras, throttling, logout+blacklist, componentes compartidos | 🔄 En progreso |
+| **3** | **Pasarela Pagos (C#)** | MercadoPago sandbox, HMAC, idempotencia, deploy Render | 📋 Planificado |
+| **4** | Deploy + Docs | Render + Neon + Vercel, CI/CD, OpenAPI, runbooks | 📋 Planificado |
 
 > Detalle completo: [docs/08-ROADMAP.md](docs/08-ROADMAP.md)
 
@@ -206,4 +206,4 @@ Proyecto privado — Todos los derechos reservados (Pucusoft 2026).
 
 ---
 
-> **Última actualización:** 2026-12-01 | **Versión docs:** 0.8.0
+> **Última actualización:** 2026-12-10 | **Versión docs:** 1.0.0 | **Fase 2 Frontend Comercial: COMPLETADA**

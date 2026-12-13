@@ -2,7 +2,9 @@ import React, { createContext, useContext, useState, ReactNode } from "react";
 
 export type NombrePantalla =
   | "login" | "register"
-  | "catalogo" | "detalleImagen" | "carrito" | "checkout" | "confirmacion" | "historial" | "perfil"
+  | "inicio"
+  | "catalogo" | "detalleProducto" | "carrito" | "checkout" | "confirmacion" | "historial" | "perfil"
+  | "pago" | "entrega"
   | "dashboard"
   | "inventario" | "compras" | "produccion" | "ventas" | "usuarios";
 

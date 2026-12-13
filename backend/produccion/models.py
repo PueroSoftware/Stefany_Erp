@@ -85,6 +85,12 @@ class ProductoTerminado(models.Model):
         ],
         default="jabon",
     )
+    # NUEVO: regla de la tienda -> cuantos aromas elige el cliente por unidad.
+    # Ej: aromas_por_unidad=1 y cantidad=3 -> debe elegir 3 aromas en total.
+    aromas_por_unidad = models.PositiveSmallIntegerField(
+        default=1,
+        help_text="Aromas que debe elegir el cliente por cada unidad comprada.",
+    )
     stock_disponible = models.IntegerField(default=0)
     stock_reservado = models.IntegerField(default=0)
     stock_minimo = models.IntegerField(default=10)
@@ -128,6 +134,35 @@ class ProductoTerminado(models.Model):
     def __str__(self):
         return self.nombre
 
+
+class ProductoAroma(models.Model):
+    # Aromas que ADMITE un producto -> relacion N:N producto <--> aroma.
+    id_producto_aroma = models.AutoField(primary_key=True)
+    id_producto = models.ForeignKey(
+        ProductoTerminado,
+        on_delete=models.CASCADE,
+        db_column="id_producto",
+        related_name="aromas_permitidos", # producto.aromas_permitidos.all()
+    )
+    id_aroma = models.ForeignKey(
+        Aroma,
+        on_delete=models.RESTRICT,
+        db_column="id_aroma",
+        related_name="productos_permitidos",
+    )
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "producto_aroma"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["id_producto", "id_aroma"],
+                name="uq_producto_aroma",  # impide repetir el mismo aroma 2 veces
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.id_producto} - {self.id_aroma}"
 
 class FormulaProducto(models.Model):
     id_formula = models.AutoField(primary_key=True)

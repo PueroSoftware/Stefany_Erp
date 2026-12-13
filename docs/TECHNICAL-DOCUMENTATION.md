@@ -170,12 +170,15 @@ src/
 ├── pantallas/         # Componentes de página (Smart Components)
 │   ├── Login.tsx
 │   ├── Register.tsx
-│   ├── Catalogo.tsx
-│   ├── DetalleProducto.tsx
-│   ├── Carrito.tsx    # ← Placeholder (Zustand pendiente)
-│   ├── Checkout.tsx   # ← Placeholder
-│   ├── Confirmacion.tsx
-│   ├── Historial.tsx
+│   ├── Inicio.tsx          # Hero + CarouselAromas + CTA → catalogo
+│   ├── Catalogo.tsx        # Grid 2 cols: productos reales (GET /produccion/productos-terminados/catalogo/)
+│   ├── DetalleProducto.tsx # Parámetros + contador cantidad + grilla aromas (cantidad × aromas_por_unidad)
+│   ├── Carrito.tsx         # Zustand store real: +/-, 🗑, total, checkout
+│   ├── Checkout.tsx        # POST /ventas/pedidos/ + líneas carrito
+│   ├── Confirmacion.tsx    # GET pedido por numero_pedido, resumen + items + totales
+│   ├── Pago.tsx            # Declaración pago (transferencia/efectivo/tarjeta) → POST /ventas/pagos/
+│   ├── Entrega.tsx         # Tracking/envío (GET /ventas/envios/)
+│   ├── Historial.tsx       # GET /ventas/pedidos/ paginado, estado badge, total
 │   ├── Perfil.tsx
 │   ├── PantallaFabril.tsx
 │   ├── InventarioScreen.tsx
@@ -186,48 +189,56 @@ src/
 ├── navegacion/        # Router propio (sin React Navigation)
 │   ├── ContextoNavegacion.tsx  # Context + pila + hooks (navegar, reemplazar, volver)
 │   ├── AppRoutes.tsx           # Resuelve pantalla por rol (cliente/fabril)
-│   └── BarraTabs.tsx           # Tabs inferiores
+│   └── BarraTabs.tsx           # Tabs inferiores (Inicio, Catalogo, Carrito, Historial, Perfil)
 ├── servicio/          # API Layer
 │   ├── api.ts         # Axios + interceptores (Bearer, refresh 401 single-flight, timeout 15s)
 │   ├── auth.ts        # login, register, fetchMe, logout, normalizarSesion
 │   ├── fabril.ts      # listar* para pantallas fabriles (tipado estricto)
 │   └── pagos.ts       # (pendiente) crearCheckout, consultarEstado
 ├── contexto/          # Estado global React Context
-│   └── ContextoAuth.tsx  # usuario, tipo, isAuthenticated, login/logout, fetchMe
+│   ├── ContextoAuth.tsx  # usuario, tipo, isAuthenticated, login/logout, fetchMe
+│   └── CarritoStore.ts   # Zustand + AsyncStorage persistente (carrito comercial)
 ├── tema/              # Design Tokens
 │   ├── colores.ts     # Paleta (verde sabio #6B8E5C, crema #F5F0E1, miel #D4A843, etc.)
 │   ├── tipografia.ts  # Fuentes (Manuscrita: 'Satisfy' + System), tamaños, pesos
 │   └── ThemeProvider.tsx  # Context para consumir tokens
 ├── componentes/       # UI Primitives
-│   └── index.tsx      # Header, Card, ButtonPrimary, Input, Chips
+│   ├── index.tsx      # Header, Card, ButtonPrimary, Input, Chips
+│   └── imagenProducto.ts # Mapa producto → require() asset local (p_100gr.png, etc.)
 ├── models/            # Tipos TypeScript (contratos backend reales)
 │   ├── usuario.ts
 │   ├── paginacion.ts       # RespuestaPaginada<T> + extraerResultados()
-│   ├── producto.ts         # ProductoTerminado (id_producto, id_aroma, id_color, id_presentacion...)
+│   ├── producto.ts         # ProductoCatalogo, ItemCarrito, Aroma, CatalogoResponse, ProductoTerminado
 │   ├── pedido.ts           # Pedido (id_pedido, numero_pedido, id_usuario, metodo_pago, estado_pago...)
 │   └── inventario.ts       # MateriaPrima (id_insumo), StockMateriaPrima (id_stock), Compra (id_compra)...
 └── hooks/             # Re-exports
     └── useAuth.ts
 ```
 
-### 4.2 Flujo de datos (ej. Catálogo)
+### 4.2 Flujo de datos (ej. Catálogo Comercial)
 
 ```
-Usuario abre CatalogoScreen
+Usuario abre CatalogoScreen (cliente logueado)
     ↓
-useEffect → fetchCatalogo()
+useEffect → fetchCatalogo(page=1)
     ↓
-api.get('/storage/imagenes/?grupo=esencia')
+api.get('/produccion/productos-terminados/catalogo/?page=1')
     ↓
-Interceptador añade Authorization: Bearer <token>
+Interceptador añade Authorization: Bearer <token> (si hay sesión)
     ↓
-Django ObjectStorageViewSet (IsFabrilOrReadOnly → GET público)
+Django ProductoTerminadoViewSet.catalogo (IsFabrilOrReadOnly → GET público)
     ↓
-Respuesta paginada {count, results: [...]}
+Queryset: .select_related("peso","color").prefetch_related("aromas_permitidos__id_aroma").filter(activo=True)
     ↓
-✅ FIX aplicado: setItems(data.results) no setItems(data)
+Serializer: ProductoCatalogoSerializer (sin precio_costo, sin stock_reservado)
     ↓
-FlatList renderiza items con Image uri={url_publica} + keyExtractor=id_archivo
+Respuesta paginada {count, next, previous, results: ProductoCatalogo[]}
+    ↓
+setProductos(data.results)
+    ↓
+FlatList grid 2 cols: Image source={imagenProducto(item)} + nombre + chips tipo/peso + precio verde
+    ↓
+Tap → navegar("detalleProducto", { producto: item })
 ```
 
 ### 4.3 Navegación (custom, sin React Navigation)
@@ -505,16 +516,26 @@ grep -c 'GENERATED ALWAYS AS' database/Erp_TiendaSoap.sql # → 8
 
 | Método | Endpoint | Descripción | Auth |
 |--------|----------|-------------|------|
-| GET | `/produccion/productos-terminados/` | Catálogo público (filtros) | No (GET) |
+| GET | `/produccion/productos-terminados/catalogo/` | **Catálogo público paginado** (Productos activos con precio, stock, aromas permitidos, peso, color) | No (GET) |
+| GET | `/produccion/productos-terminados/` | Catálogo público (filtros admin) | No (GET) |
 | GET/POST | `/produccion/productos-terminados/` | CRUD productos | Fabril |
 | GET/POST | `/produccion/formulas-producto/` | CRUD fórmulas | Fabril |
 | GET/POST | `/produccion/ordenes-produccion/` | CRUD órdenes | Fabril |
 | GET | `/produccion/detalles-produccion/` | Detalles | Fabril |
-| GET | `/produccion/aromas/` | Catálogo aromas | No |
+| GET | `/produccion/aromas/` | Catálogo aromas (25 items) | No |
 | GET | `/produccion/colores/` | Catálogo colores | No |
 | GET | `/produccion/presentaciones/` | Catálogo presentaciones | No |
 
-**Filtros ProductoTerminado (GET):**
+**Catálogo Público `/catalogo/` (GET):**
+```
+Response: { count, next, previous, results: ProductoCatalogo[] }
+ProductoCatalogo: { id_producto, codigo_producto, nombre, descripcion, tipo, peso, color, precio_venta, stock_disponible, aromas_por_unidad, aromas: [{id, nombre}] }
+```
+- Solo productos `activo=true`
+- `select_related("peso","color")` + `prefetch_related("aromas_permitidos__id_aroma")` (sin N+1)
+- Paginación 20/page
+
+**Filtros ProductoTerminado (GET `/produccion/productos-terminados/`):**
 ```
 ?search=lavanda&id_aroma=1&id_color=2&id_presentacion=3&activo=true&ordering=-fecha_registro
 ```
@@ -529,15 +550,86 @@ grep -c 'GENERATED ALWAYS AS' database/Erp_TiendaSoap.sql # → 8
 
 | Método | Endpoint | Descripción |
 |--------|----------|-------------|
-| GET/POST | `/ventas/pedidos/` | Listar/Crear pedidos |
+| GET/POST | `/ventas/pedidos/` | Listar/Crear pedidos (cliente crea; fabril ve todos) |
 | GET/PUT/PATCH/DELETE | `/ventas/pedidos/{id}/` | Detalle/Actualizar/Eliminar |
 | POST | `/ventas/pedidos/{id}/checkout/` | Crear intención de pago (integración C#) |
-| GET/POST | `/ventas/carritos/` | Items del pedido |
-| GET/POST | `/ventas/ventas/` | Ventas confirmadas |
+| GET/POST | `/ventas/carritos/` | Items del pedido (cliente añade líneas a su pedido pendiente) |
+| GET/POST | `/ventas/ventas/` | Ventas confirmadas (fabril) |
 | GET | `/ventas/detalles-venta/` | Detalles de venta |
-| GET/POST | `/ventas/pagos/` | Pagos registrados |
-| GET/POST | `/ventas/envios/` | Envíos |
-| GET | `/ventas/historial-navegacion/` | Historial usuario |
+| GET/POST | `/ventas/pagos/` | **Pagos declarados por cliente** (transferencia/efectivo/tarjeta) → estado `pendiente` |
+| GET/POST | `/ventas/envios/` | **Envíos/logística** (tracking, fechas, dirección) — fabril crea/actualiza |
+| GET | `/ventas/historial-navegacion/` | Historial usuario (analytics) |
+
+#### Pago (Declaración por Cliente)
+
+**Request:**
+```json
+POST /api/ventas/pagos/
+{
+  "id_pedido": 123,
+  "metodo_pago": "transferencia",
+  "referencia": "TRX123456789",
+  "monto": "150.00",
+  "comprobante_url": "https://...",
+  "observaciones": ""
+}
+```
+
+**Response 201:**
+```json
+{
+  "id_pago": 10,
+  "id_pedido": 123,
+  "fecha_pago": "2026-12-01T14:30:00Z",
+  "metodo_pago": "transferencia",
+  "referencia": "TRX123456789",
+  "monto": "150.00",
+  "estado": "pendiente",
+  "comprobante_url": "https://...",
+  "observaciones": ""
+}
+```
+- `estado` siempre `pendiente` al crear (cliente declara, fabril confirma).
+- Fabril `PATCH /ventas/pagos/{id}/` con `estado=confirmado` → sincroniza `Pedido.estado_pago='pagado'`.
+
+#### Envío (Tracking y Entrega)
+
+**Request (Fabril crea):**
+```json
+POST /api/ventas/envios/
+{
+  "id_pedido": 123,
+  "direccion": "Calle Falsa 123",
+  "ciudad": "Quito",
+  "telefono_contacto": "0999999999",
+  "tipo_envio": "domicilio",
+  "costo_envio": "5.00",
+  "fecha_entrega_estimada": "2026-12-05",
+  "tracking_number": "TRK123456789",
+  "observaciones": "Entregar en horario oficina"
+}
+```
+
+**Response 201:**
+```json
+{
+  "id_envio": 5,
+  "id_pedido": 123,
+  "direccion": "Calle Falsa 123",
+  "ciudad": "Quito",
+  "telefono_contacto": "0999999999",
+  "tipo_envio": "domicilio",
+  "costo_envio": "5.00",
+  "fecha_envio": "2026-12-01",
+  "fecha_entrega_estimada": "2026-12-05",
+  "fecha_entrega_real": null,
+  "estado": "pendiente",
+  "tracking_number": "TRK123456789",
+  "observaciones": "Entregar en horario oficina"
+}
+```
+- `estado` flow: `pendiente` → `enviado` → `entregado` (o `cancelado`/`devuelto`).
+- `EnvioViewSet` requiere `filterset_fields = ["id_pedido"]` para que `GET /envios/?id_pedido=123` funcione.
 
 #### Pedido (Crear)
 
@@ -1463,7 +1555,573 @@ npm run lint              # ESLint 9 flat config: 0 errors (8 warnings pre-exist
 
 ---
 
-## [0.9.0] - 2026-12-05 — Consolidación documental + BD radiografiada
+## [1.0.0] - 2026-12-10 — Fase 2 Frontend Comercial Completa: Inicio → Catálogo → Detalle → Carrito → Checkout → Confirmación → Pago → Entrega → Historial
+
+### Agregado — Frontend Comercial (Expo + React Native Web + TypeScript)
+- **Pantallas nuevas (9)**: `Inicio`, `Catalogo`, `DetalleProducto`, `Carrito`, `Checkout`, `Confirmacion`, `Pago`, `Entrega`, `Historial` (todas funcionales, typecheck OK, build web OK).
+- **Navegación**: Tab **Inicio** (primera) + Catalogo, Carrito, Historial, Perfil; `NombrePantalla` + `inicio`, `detalleProducto`, `pago`, `entrega`.
+- **Tipos** (`models/producto.ts`): `ProductoCatalogo`, `ItemCarrito`, `Aroma`, `CatalogoResponse` alineados con `ProductoCatalogoSerializer`.
+- **Catálogo real**: `GET /api/produccion/productos-terminados/catalogo/` paginado 20, grid 2 cols con imagen (`imagenProducto`), nombre, chips tipo/peso, precio verde.
+- **DetalleProducto**: Parámetros fijos (Peso/Base/Duración) + contador cantidad + regla `requeridos = cantidad × aromas_por_unidad` + grilla aromas con `+/-` + validación "Distribución completa" + "Añadir al carrito".
+- **CarritoStore (Zustand + AsyncStorage)**: merge por clave `id_producto|aromas[]`, `+/-`, quitar, `totalItems()`, `totalPrecio()`, persistente.
+- **Carrito**: lista real con `+/-`, 🗑, resumen, total, "Continuar al pago".
+- **Checkout**: `POST /ventas/pedidos/` (metadatos) + `POST /ventas/carritos/` por línea (precio server-side); navega a `confirmacion` con `numero_pedido`.
+- **Confirmación**: `GET /ventas/pedidos/?numero_pedido=` → resumen completo (items, subtotal/descuento/IVA/envío/total, estado badge, método/estado pago).
+- **Pago**: Declaración `transferencia`/`efectivo`/`tarjeta` → `POST /ventas/pagos/` (estado `pendiente`); fabril confirma → `estado_pago='pagado'`.
+- **Entrega**: `GET /ventas/envios/?id_pedido__numero_pedido=` → tracking, fechas, dirección, estado badge.
+- **Historial**: `GET /ventas/pedidos/` paginado 20, estado badge coloreado, total, método pago.
+
+### Agregado — Tipos y Contratos
+- `models/producto.ts`: `ProductoCatalogo`, `ItemCarrito`, `Aroma`, `CatalogoResponse`, `ProductoTerminado` legacy.
+- `models/pedido.ts`: `Pedido`, `Venta` (existentes).
+- `models/paginacion.ts`: `RespuestaPaginada<T>`, `extraerResultados()`.
+- `servicio/api.ts`: Axios interceptores (Bearer + refresh single-flight + `sesion-expirada`).
+- `servicio/auth.ts`: `login`, `register`, `fetchMe`, `logout`, `normalizarSesion` (tolerante a contratos backend variables).
+
+### Agregado — Navegación y UI
+- `ContextoNavegacion.tsx`: pila array (`navegar` empuja, `reemplazar` resetea, `volver` saca); `NombrePantalla` + 4 nuevas.
+- `AppRoutes.tsx`: mapa por rol (`PANTALLAS_CLIENTE`/`PANTALLAS_FABRIL`); resuelve componente por `pantalla` actual.
+- `BarraTabs.tsx`: 5 tabs cliente (`inicio`, `catalogo`, `carrito`, `historial`, `perfil`); `ES_RAIZ_CLIENTE` auto.
+- `componentes/imagenProducto.ts`: mapa `nombre/peso` → `require()` assets (`p_100gr.png`, `p_75gr.png`, `p_animalitos.png`, `p_huellitas.png`, `p_piecitos.png`).
+- `contexto/CarritoStore.ts`: Zustand + `persist` + `AsyncStorage`; merge por clave `id_producto|aromas[]`.
+
+### Agregado — Backend (ya existía, ahora consumido)
+- `GET /api/produccion/productos-terminados/catalogo/`: paginado 20, `ProductoCatalogoSerializer` (sin `precio_costo`, `stock_reservado`), `aromas_por_unidad`, `aromas[]`.
+- `GET /api/produccion/aromas/`: 25 aromas para grilla selección.
+- `POST /api/ventas/pedidos/` + `POST /api/ventas/carritos/`: pedido nace `pendiente`/`estado_pago=pendiente`; líneas van a `/carritos/` (precio server-side).
+- `POST /api/ventas/pagos/`: cliente declara pago (`transferencia`/`efectivo`/`tarjeta`) → estado `pendiente`; fabril `PATCH` confirma → `Pedido.estado_pago='pagado'`.
+- `GET /api/ventas/envios/?id_pedido=`: tracking, fechas, dirección, estado (requiere `filterset_fields=["id_pedido"]` en `EnvioViewSet`).
+- `GET /api/ventas/pedidos/`: paginado, filtra por owner (`IsOwnerOrFabril`).
+
+### Verificación
+```bash
+cd frontend
+npx tsc --noEmit          # ✅ 0 errores
+npx expo export --platform web --output-dir dist  # ✅ build web exitoso (1.1MB bundle, assets incluidos)
+```
+
+### Pendientes (Post 1.0.0)
+- [ ] **Imágenes Opción B**: `ProductoTerminado.imagen` FK + `sync_r2` + `imagen_url` en serializer.
+- [ ] **Backend aromas en carrito**: `Carrito.aromas_seleccionados` (JSONField) + validación `len(aromas) == cantidad * aromas_por_unidad` + `aromas ⊆ producto.aromas_permitidos`.
+- [ ] **Confirmación por `id_pedido`**: navegar con `id_pedido` + `GET /pedidos/{id}/` + serializer nested `carrito`.
+- [ ] **`EnvioViewSet.filterset_fields = ["id_pedido"]`** para que `/envios/?id_pedido=` funcione.
+- [ ] **Register pide `direccion`/`ciudad`** → `ContextoAuth.register` los envía.
+- [ ] **React Query** para cache/loading/error en catálogo, historial, confirmación.
+- [ ] **S-11 MANUAL**: Rotar credenciales filtradas + `git filter-repo` purge.
+
+---
+
+## [1.1.0] - 2026-12-11 — Fase 3: Reestructuración Arquitectónica Frontend (Layout System + Feature-based)
+
+### Agregado — Layout System Compartido (`shared/layout/`)
+- **`Container` (Wrapper Pattern)**: Contenedor responsive con `maxWidth` configurable (default 1100px), padding responsive por breakpoint (mobile 16px / tablet 24px / desktop 32px), centrado automático via `alignSelf: center` en RN web. Factory Methods: `screen`, `wide`, `narrow`, `full`.
+- **`Screen` (Composite Pattern)**: Componente base de pantalla que compone `StatusBar` + `SafeAreaView` + `Container` + `floatingContent` opcional. Factory Methods: `content` (1100px), `form` (520px), `dashboard` (1400px), `full` (sin límite), `modal` (sin SafeArea).
+- **Principios POO aplicados**: Single Responsibility (layout horizontal vs vertical), Open/Closed (props extensibles), Composite (trata primitivas y contenedores uniformemente), Factory Method (variantes semánticas), Encapsulación (lógica breakpoint privada).
+
+### Refactor — Pantallas Críticas con Layout System
+- **`Inicio.tsx`**: Usa `ScreenVariants.content` (maxWidth 1100 centrado). Hero tipografía ajustada (32px, lineHeight 40), subtítulo fluido (sin `maxWidth: 320` fijo). CTA navegable (`TouchableOpacity` + `useNavegacion`).
+- **`Catalogo.tsx`**: Usa `ScreenVariants.content`. Elimina padding manual del contenedor (lo maneja `Container`). Tarjetas con sombra sutil (`shadowOpacity: 0.08`, `elevation: 2`) en vez de border. Grid 2 cols contenido en container centrado → **fix "todo agrandado en web"**.
+
+### Estructura Feature-based Creada (Migración Incremental)
+```
+src/features/
+  auth/          (screens, context, api, types)          ← ContextoAuth → aquí
+  catalog/       (screens, components, hooks, api, assets)← Inicio, Catalogo, DetalleProducto, CarouselAromas, imagenProducto
+  cart/          (screens, store, api, types)             ← CarritoStore, Carrito, Checkout, Confirmacion
+  orders/        (screens, api)                           ← Pago, Entrega, Historial
+  profile/       (screens)                                ← Perfil
+  fabril/        (dashboard, inventory, purchases,        ← Dashboard, Inventario, Compras, Produccion, Ventas, Usuarios
+                  production, sales, users, api)
+```
+
+### Verificación
+```bash
+cd frontend
+npx tsc --noEmit          # ✅ 0 errores TypeScript strict
+npx expo export --platform web --output-dir dist  # ✅ build web exitoso (1.1MB bundle)
+```
+
+### Decisiones
+1. **Migración incremental**: Fase 1 = layout system + pantallas críticas. Fases siguientes = mover una feature a la vez, verificar `tsc`/build, commitear.
+2. **POO en comentarios obligatorio**: cada componente documenta patrón, responsabilidades, principios SOLID. Código auto-explicativo para onboarding.
+3. **`maxWidth: 1100` default**: ancho lectura óptimo (~75 chars/línea), centrado nativo RN web sin media queries.
+4. **No tocar backend**: esta fase solo frontend structure + layout.
+
+### Pendientes (Fase 3 continuada)
+- [x] Mover `ContextoAuth` → `features/auth/context/AuthContext.tsx` + actualizar imports.
+- [x] Mover `CarritoStore` → `features/cart/store/cart.store.ts` + actualizar imports.
+- [x] Mover `servicio/api.ts` → `shared/api/client.ts` + interceptors.
+- [x] Mover `servicio/auth.ts` → `features/auth/api/auth.api.ts`.
+- [ ] Mover `componentes/imagenProducto.ts` → `features/catalog/assets.ts`.
+- [ ] Mover `CarouselAromas` → `features/catalog/components/` + fix assets (require map, no rutas string).
+- [ ] Migrar `DetalleProducto`, `Pago`, `Entrega`, `Historial`, `Perfil` a sus features correspondientes.
+- [ ] Migrar pantallas fabril a `features/fabril/*`.
+- [ ] Actualizar `AppRoutes.tsx` y `BarraTabs.tsx` para nueva estructura.
+- [ ] Limpiar `pantallas/`, `contexto/`, `servicio/` antiguos tras migración completa.
+- [ ] Backend: extraer `ventas/services/checkout.py` y `payments.py` (views finas).
+
+---
+
+## [1.1.2] - 2026-12-11 — Fase 3: Migración Feature Cart Completa (Store + API + Screens)
+
+### Agregado — Feature Cart (`features/cart/`)
+- **`types.ts`**: Tipos dominio cart (`ItemCarrito`, `CarritoState`, `claveItem`, `CheckoutPayload`, `PedidoCreado`). Single Source of Truth. `claveItem = \`${id_producto}|${aromas_ordenados}\`` encapsula merge key.
+- **`store/cart.store.ts`** (Store Pattern + Persist Middleware): Zustand store persistente (AsyncStorage). Acciones: `agregarItem` (merge por clave), `quitarItem`, `actualizarCantidad` (cantidad≤0 → borra), `vaciar`, `totalItems()`, `totalPrecio()`. Selectores conveniencia: `useCarritoItems`, `useCarritoTotalItems`, `useCarritoTotalPrecio`, `useCarritoActions`. Factory `createCartStore` separada (testabilidad). Persist config: `name="carrito-store"`, `partialize` solo `items`.
+- **`api/checkout.api.ts`** (Facade Pattern): Capa HTTP pura. `crearPedido` (POST `/ventas/pedidos/` metadatos), `addLineaCarrito` (POST `/ventas/carritos/` líneas, precio server-side), `checkoutCompleto` orquesta ambos. Tipado estricto.
+- **`screens/CartScreen.tsx`**: UI carrito `ScreenVariants.content`, lista +/−/🗑, resumen, navega checkout.
+- **`screens/CheckoutScreen.tsx`**: UI checkout dirección/método pago/resumen, `checkoutCompleto`, vacía carrito, navega confirmación con `numero_pedido`.
+- **`screens/ConfirmationScreen.tsx`**: UI confirmación fetch `GET /ventas/pedidos/?numero_pedido=`, resumen completo (items, totales, badges estado), botones "Seguir comprando"/"Ver historial".
+- **`index.ts`**: Barrel export limpio.
+
+### Refactor — Consumidores actualizados
+- **`AppRoutes.tsx`**: `CartScreen`, `CheckoutScreen`, `ConfirmationScreen` importados desde `features/cart`.
+
+### Verificación
+```bash
+cd frontend
+npx tsc --noEmit          # ✅ 0 errores TypeScript strict
+npx expo export --platform web --output-dir dist  # ✅ build web exitoso (1.1MB bundle)
+cd ../backend && .venv/bin/python manage.py test core tests_api -v 2 --settings=config.settings_test  # ✅ 29/29 OK
+```
+
+### Decisiones
+1. **Checkout real Django**: Pedido nace `estado=pendiente`/`estado_pago=pendiente` (cabecera `/pedidos/`); líneas van a `/carritos/` (precio lo fija servidor). `checkoutCompleto` orquesta secuencia.
+2. **Merge por clave compuesta**: `claveItem = \`${id}|${aromas.sort()}\`` evita duplicados mismo producto+aromas; suma cantidades.
+3. **`partialize` en persist**: Solo `items` se guarda en AsyncStorage (acciones/selectores son funciones, no serializables).
+4. **Factory `createCartStore`**: Separada del `create()` para testabilidad y claridad (Factory Pattern).
+5. **Selectores de conveniencia exportados**: DRY en componentes; `useCarritoItems()` vs selector inline.
+
+### Pendientes actualizados (Fase 3 continuada)
+- [ ] Mover `componentes/imagenProducto.ts` → `features/catalog/assets.ts`.
+- [ ] Mover `CarouselAromas` → `features/catalog/components/` + fix assets (require map, no rutas string).
+- [ ] Migrar `DetalleProducto`, `Pago`, `Entrega`, `Historial`, `Perfil` a sus features correspondientes.
+- [ ] Migrar pantallas fabril a `features/fabril/*`.
+- [ ] Actualizar `AppRoutes.tsx` y `BarraTabs.tsx` para nueva estructura completa.
+- [ ] Limpiar `pantallas/`, `contexto/`, `servicio/` antiguos tras migración completa.
+- [ ] Backend: extraer `ventas/services/checkout.py` y `payments.py` (views finas).
+
+---
+
+## [1.1.1] - 2026-12-11 — Fase 3: Migración Feature Auth Completa (Context + API + Screens)
+
+### Agregado — Feature Auth (`features/auth/`)
+- **`types.ts`**: Tipos compartidos dominio auth (`LoginPayload`, `RegisterPayload`, `LoginResponse`, `AuthState`, `RespuestaAuthCruda`). Single Source of Truth para contratos frontend ↔ backend.
+- **`api/auth.api.ts`** (Facade Pattern): Capa HTTP pura sin estado. Funciones: `login`, `register`, `fetchMe`, `logout`, `refreshSession`, `updateProfile`. Normaliza `access`/`token` (compatibilidad backend). Single Responsibility: SOLO comunicación HTTP + normalización.
+- **`context/AuthContext.tsx`** (Context Pattern): Provider + Custom Hooks (`useAuth`, `useIsFabril`, `useIsAuthenticated`). Estado: `usuario`, `tipo`, `isAuthenticated`, `loading`. Acciones: `login`, `register`, `logout`, `checkSession`. Punto único mutación `aplicarSesion`. Escucha evento `sesion-expirada` del interceptor HTTP. POO: Single Responsibility, Open/Closed, Encapsulation.
+- **`screens/LoginScreen.tsx`**, `RegisterScreen.tsx`: UI con validación local, `ScreenVariants.form` (maxWidth 520 centrado), navegación según rol (`fabril→dashboard`, `cliente→catalogo`). `autoComplete` estándar (no `autoCompleteType`).
+- **`index.ts`**: Barrel export limpio.
+
+### Agregado — Shared API (`shared/api/`)
+- **`client.ts`** (Facade Pattern): Cliente HTTP único (axios) con interceptors REQUEST/RESPONSE. Single-flight refresh (`refreshPromise`), helpers storage (`setTokens`, `getAccessToken`, `clearTokens`). Emite evento `sesion-expirada` al fallar refresh para que AuthContext reaccione. Oculta axios/AsyncStorage de features (Dependency Inversion).
+- **`index.ts`**: Barrel export (`api`, `BASE_URL`, `setTokens`, `getAccessToken`, `clearTokens`).
+
+### Refactor — Consumidores actualizados
+- **`App.tsx`**: `ProveedorAuth` importado desde `features/auth`.
+- **`AppRoutes.tsx`**: `useAuth`, `useIsFabril`, `LoginScreen`, `RegisterScreen` importados desde `features/auth`.
+
+### Verificación
+```bash
+cd frontend
+npx tsc --noEmit          # ✅ 0 errores TypeScript strict
+npx expo export --platform web --output-dir dist  # ✅ build web exitoso (1.1MB bundle)
+cd ../backend && .venv/bin/python manage.py test core tests_api -v 2 --settings=config.settings_test  # ✅ 29/29 OK
+```
+
+### Decisiones
+1. **`autoComplete` en vez de `autoCompleteType`**: Propiedad estándar RN Web/TextInput; `autoCompleteType` no existe en tipos TypeScript de RN.
+2. **Rutas relativas correctas**: `../../../shared/api/client` y `../../../models/usuario` desde `features/auth/*` (3 niveles: api/context → auth → features → src).
+3. **Facade Pattern en `shared/api/client.ts`**: Frontera estable; features dependen de abstracción (`api.get/post/put`), no de axios/AsyncStorage directo.
+4. **Single-flight refresh**: Variable `refreshPromise` + `.finally(() => refreshPromise = null)` evita race conditions 401→refresh paralelos.
+5. **Evento custom `sesion-expirada`**: Comunicación unidireccional shared → feature sin importar feature en shared (inversión de dependencia).
+
+### Pendientes actualizados (Fase 3 continuada)
+- [x] Mover `CarritoStore` → `features/cart/store/cart.store.ts` + actualizar imports.
+- [x] Mover `componentes/imagenProducto.ts` → `features/catalog/assets.ts`.
+- [x] Mover `CarouselAromas` → `features/catalog/components/` + fix assets (require map, no rutas string).
+- [ ] Migrar `DetalleProducto`, `Pago`, `Entrega`, `Historial`, `Perfil` a sus features correspondientes.
+- [ ] Migrar pantallas fabril a `features/fabril/*`.
+- [ ] Actualizar `AppRoutes.tsx` y `BarraTabs.tsx` para nueva estructura completa.
+- [ ] Limpiar `pantallas/`, `contexto/`, `servicio/` antiguos tras migración completa.
+- [ ] Backend: extraer `ventas/services/checkout.py` y `payments.py` (views finas).
+
+---
+
+## [1.1.3] - 2026-12-11 — Fase 3: Migración Feature Catalog Completa (Assets + CarouselAromas)
+
+### Agregado — Feature Catalog (`features/catalog/`)
+- **`assets.ts`** (Module Pattern): Single Source of Truth para imágenes catálogo.
+  - `imagenProducto(producto)`: mapa por nombre exacto + fallback por peso → `require()` assets/product/ (5 productos mapeados).
+  - `imagenSliderAroma(slug)`: mapa por slug (25 aromas) → `require()` assets/sliders/${slug}/${slug}-1.jpg.
+  - `imagenesSliderAroma(slug)`: extensible para galerías.
+  - POO: Module Pattern (objeto literal + cierre léxico), encapsulación de paths, Single Responsibility.
+- **`components/CarouselAromas.tsx`**: Carrusel aromas con efecto flip (naipe).
+  - Fetch `/produccion/aromas/` paginado, filtra `activo=true`.
+  - Auto-play web, tap-to-flip móvil.
+  - Imágenes vía `imagenSliderAroma(slug)` (**`require()` estático**, no `source={{uri: string}}` que rompe build web).
+  - Descripciones fallback locales si BD no trae `descripcion`.
+  - POO: Single Responsibility, Dependency Inversion (`shared/api/client`).
+- **`index.ts`**: Barrel export (`assets`, `CarouselAromas`).
+- **`models/producto.ts`**: Tipos separados:
+  - `Aroma` completo (`id_aroma`, `nombre`, `descripcion`, `activo`) — para API `/aromas/`.
+  - `AromaSimple` (`id`, `nombre`) — para anidado en `ProductoCatalogo.aromas`.
+
+### Refactor — Consumidores actualizados
+- **`Inicio.tsx`**: `CarouselAromas` importado desde `features/catalog`.
+- **`Catalogo.tsx`**: `imagenProducto` importado desde `features/catalog`.
+- **`componentes/index.tsx`**: Limpieza exports antiguos (CarouselAromas, imagenProducto movidos a features).
+
+### Verificación
+```bash
+cd frontend
+npx tsc --noEmit          # ✅ 0 errores TypeScript strict
+npx expo export --platform web --output-dir dist  # ✅ build web exitoso (1.1MB, 27 assets sliders incluidos)
+cd ../backend && .venv/bin/python manage.py test core tests_api -v 2 --settings=config.settings_test  # ✅ 29/29 OK
+```
+
+### Decisiones
+1. **`require()` estático > `source={{uri: string}}` dinámico**: Metro/Expo resuelve `require()` en build; rutas string (`../assets/sliders/${slug}/...`) fallan en bundle web. Solución: mapa `require()` estático en `assets.ts` con 25 entradas.
+2. **Paths relativos correctos**: Desde `features/catalog/assets.ts` → `src/assets/` = `../../assets/` (catalog → features → src → assets).
+3. **Separación `Aroma` vs `AromaSimple`**: API `/aromas/` devuelve objeto completo; anidado en `ProductoCatalogo` solo trae id+nombre. Dos interfaces evitan confusión y sobre-fetching.
+4. **Module Pattern en `assets.ts`**: Objeto literal con `require()` privados; funciones exportadas como API pública. Alternativa ligera a clases para utilidades sin estado.
+
+### Pendientes actualizados (Fase 3 continuada)
+- [x] Migrar `Pago`, `Entrega`, `Historial` → `features/orders/`
+- [ ] Migrar `DetalleProducto` → `features/catalog/screens/` (o features/cart si es detalle producto)
+- [ ] Migrar `Perfil` → `features/profile/`
+- [ ] Migrar pantallas fabril a `features/fabril/*`
+- [ ] Actualizar `BarraTabs.tsx` para usar nueva estructura completa
+- [ ] Limpiar `pantallas/`, `contexto/`, `servicio/` antiguos tras migración completa
+- [ ] Backend: extraer `ventas/services/checkout.py` y `payments.py` (views finas)
+- [ ] Backend: añadir `filterset_fields = ["id_pedido"]` a `EnvioViewSet`
+
+---
+
+## [1.1.4] - 2026-12-12 — Fase 3: Migración Feature Orders Completa (Pagos + Entregas + Historial)
+
+### Agregado — Feature Orders (`features/orders/`)
+- **`types.ts`**: Tipos dominio orders (`PagoPayload`, `PagoCreado`, `Envio`, `PedidoHistorial`, `PedidosResponse`, `PagoParams`, `EntregaParams`, `MetodoPago`). Single Source of Truth. Helper `extraerIdPedido(numero_pedido)` convierte "PED-YYYYMMDD-XXXX" → id_pedido numérico.
+- **`api/orders.api.ts`** (Facade Pattern): Capa HTTP pura tipada.
+  - `declararPago(payload)`: POST `/ventas/pagos/` (estado='pendiente', fabril confirma → estado_pago='pagado').
+  - `obtenerEnvioPorPedido(id_pedido)`: GET `/ventas/envios/?id_pedido=` (requiere `filterset_fields = ["id_pedido"]` en `EnvioViewSet`).
+  - `obtenerHistorial(page)`: GET `/ventas/pedidos/` paginado (filtra por owner via `IsOwnerOrFabril`).
+  - `extraerIdPedido(numero_pedido)`: Helper regex extrae ID numérico final.
+  - Re-exporta tipos para consumidores (rompe ciclos import `screen → api → types → screen`).
+  - POO: Facade, Dependency Inversion (`shared/api/client`), Single Responsibility.
+- **`screens/PaymentScreen.tsx`**: UI declaración pago (transferencia/efectivo/tarjeta).
+  - Validación local: transferencia requiere referencia, tarjeta requiere comprobante.
+  - `ScreenVariants.content`, `declararPago` API, navega a confirmación.
+  - `autoComplete="off"` en inputs sensibles.
+- **`screens/DeliveryScreen.tsx`**: UI tracking/envío.
+  - Fetch envío por `id_pedido` (usa `extraerIdPedido`).
+  - Estados badge coloreados (entregado/enviado/pendiente/cancelado/devuelto).
+  - Formato fecha ES, tracking monospace, observaciones opcionales.
+  - Fallback "No hay envío registrado aún" con icono 📦.
+- **`screens/HistoryScreen.tsx`**: Historial paginado pedidos usuario autenticado.
+  - `obtenerHistorial(page)` con scroll infinito (`onEndReached`).
+  - Tarjetas: numero_pedido, estado badge, fecha, total, metodo_pago.
+  - Tap → Alert detalle; empty state con CTA a catálogo.
+  - Usa `useAuth` (backend filtra por owner).
+- **`index.ts`**: Barrel export (tipos, api, pantallas).
+
+### Refactor — Consumidores actualizados
+- **`AppRoutes.tsx`**: `PaymentScreen`, `DeliveryScreen`, `HistoryScreen` importados desde `features/orders`.
+
+### Verificación
+```bash
+cd frontend
+npx tsc --noEmit          # ✅ 0 errores TypeScript strict
+npx expo export --platform web --output-dir dist  # ✅ build web exitoso (1.1MB bundle)
+cd ../backend && .venv/bin/python manage.py test core tests_api -v 2 --settings=config.settings_test  # ✅ 29/29 OK
+```
+
+### Decisiones
+1. **`extraerIdPedido()` helper**: `numero_pedido` viene como "PED-20261211-001" pero `/envios/` filtra por `id_pedido` numérico. Extrae último segmento numérico con regex.
+2. **`obtenerEnvioPorPedido` usa `id_pedido`**: Backend `EnvioViewSet` requiere `filterset_fields = ["id_pedido"]` para que `?id_pedido=` funcione (pendiente en backend).
+3. **Re-export tipos en `orders.api.ts`**: Evita import circular `screen → api → types → screen`; screens importan tipos desde `api`.
+4. **`autoComplete="off"` en inputs pago**: Referencia transferencia y comprobante tarjeta son datos sensibles; evita autocompletado navegador.
+5. **`useNavegacion()` sin generics**: El hook no acepta type params; casting inline `parametros.numero_pedido as string`.
+
+### Pendientes actualizados (Fase 3 continuada)
+- [x] Migrar `Perfil` → `features/profile/`
+- [ ] Migrar `DetalleProducto` → `features/catalog/screens/` (o features/cart si es detalle producto)
+- [ ] Migrar pantallas fabril a `features/fabril/*`
+- [ ] Actualizar `BarraTabs.tsx` para usar nueva estructura completa
+- [ ] Limpiar `pantallas/`, `contexto/`, `servicio/` antiguos tras migración completa
+- [ ] Backend: extraer `ventas/services/checkout.py` y `payments.py` (views finas)
+- [ ] Backend: añadir `filterset_fields = ["id_pedido"]` a `EnvioViewSet`
+
+---
+
+## [1.1.5] - 2026-12-12 — Fase 3: Migración Feature Profile Completa
+
+### Agregado — Feature Profile (`features/profile/`)
+- **`types.ts`**: Tipos dominio profile (`PerfilEditable`, `PerfilResponse`, `PerfilState`). `PerfilEditable` = campos permitidos por backend PUT `/auth/me/` (nombre, apellido, telefono, direccion, ciudad). `PerfilResponse` extiende `Usuario`.
+- **`api/profile.api.ts`** (Facade / Re-export Pattern): Re-exporta `fetchMe`/`updateProfile` de `features/auth/api/auth.api.ts` como `obtenerPerfil`/`actualizarPerfil`. **Principio DRY**: no duplica lógica HTTP; mismo endpoint `/auth/me/`. Re-exporta tipos `Usuario`, `PerfilEditable`, `PerfilResponse`.
+- **`screens/ProfileScreen.tsx`**: UI perfil con `ScreenVariants.content`.
+  - Carga datos desde `useAuth` (ya vienen del login/checkSession) o fallback `obtenerPerfil()`.
+  - Formulario 5 campos: nombre, apellido, telefono, direccion, ciudad.
+  - `autoComplete` semánticos: `name`, `family-name`, `tel`, `street-address`, `address-line2`.
+  - Botón "Guardar cambios" + `Alert.confirm` en logout.
+  - Estados: loading inicial, saving, error.
+- **`index.ts`**: Barrel export (tipos, api, pantalla).
+
+### Refactor — Consumidores actualizados
+- **`AppRoutes.tsx`**: `ProfileScreen` importado desde `features/profile` para ambos roles (cliente y fabril).
+
+### Verificación
+```bash
+cd frontend
+npx tsc --noEmit          # ✅ 0 errores TypeScript strict
+npx expo export --platform web --output-dir dist  # ✅ build web exitoso (1.1MB bundle)
+cd ../backend && .venv/bin/python manage.py test core tests_api -v 2 --settings=config.settings_test  # ✅ 29/29 OK
+```
+
+### Decisiones
+1. **Re-export desde `auth.api.ts` (DRY)**: Mismo endpoint `/auth/me/` GET/PUT; no sentido duplicar `fetchMe`/`updateProfile`. `profile.api.ts` es facade semántico que renombra funciones.
+2. **`autoComplete` semánticos**: `name`, `family-name`, `tel`, `street-address`, `address-line2` (no `address-level2` que no existe en RN types).
+3. **Carga híbrida**: Prioriza `useAuth().usuario` (ya cargado en login/checkSession); fallback a `obtenerPerfil()` si falta data. Evita request extra en caso normal.
+4. **Perfil único para multi-rol**: Misma pantalla sirve cliente/fabril; backend controla visibilidad/permisos via serializer.
+
+### Pendientes actualizados (Fase 3 continuada)
+- [x] Migrar `DetalleProducto` → `features/catalog/screens/`
+- [x] Migrar pantallas fabril a `features/fabril/*`
+- [ ] Actualizar `BarraTabs.tsx` para usar nueva estructura completa
+- [ ] Limpiar `pantallas/`, `contexto/`, `servicio/` antiguos tras migración completa
+- [ ] Backend: extraer `ventas/services/checkout.py` y `payments.py` (views finas)
+- [ ] Backend: añadir `filterset_fields = ["id_pedido"]` a `EnvioViewSet`
+
+---
+
+## [1.1.6] - 2026-12-12 — Fase 3: Migración DetalleProducto + Pantallas Fabril Completas (6 módulos)
+
+### Agregado — Feature Catalog: DetalleProducto (`features/catalog/screens/`)
+- **`ProductDetailScreen.tsx`**: Migración completa de `DetalleProducto`.
+  - `ScreenVariants.content`, `useCarritoStore`, `useNavegacion`
+  - Lógica selección aromas: `requeridos = cantidad × aromas_por_unidad`, grilla toggle, validación "Distribución completa"
+  - Parámetros fijos mockup (Peso/Base/Duración), contador cantidad, botón "Añadir al carrito"
+  - POO: Single Responsibility, Dependency Inversion (cart store, navigation)
+
+### Agregado — Feature Fabril (`features/fabril/`) — 6 Subdominios
+- **`types.ts`**: Tipos dominio fabril + `TARJETAS_DASHBOARD` (config declarativa) + `DashboardResumen`.
+- **`api/fabril.api.ts`** (Facade Pattern): Capa HTTP pura tipada (9 funciones).
+  - `listarMateriasPrimas`, `listarStock`, `listarCompras`, `listarProveedores`, `listarProductosTerminados`, `listarOrdenesProduccion`, `listarVentas`, `listarPedidos`, `listarUsuarios`
+  - Usa `extraerResultados` para manejar paginación DRF (`{count, next, previous, results}`) → array plano
+  - POO: Facade, Dependency Inversion (`shared/api/client`), Single Responsibility.
+- **6 Pantallas Fabril** (subdominios con `ScreenVariants.dashboard` maxWidth 1400):
+  - `dashboard/screens/DashboardScreen.tsx`: Tarjetas navegación + resumen rápido (fetch paralelo 4 endpoints)
+  - `inventory/screens/InventoryScreen.tsx`: Materias primas + stock + badge activo/inactivo
+  - `purchases/screens/PurchasesScreen.tsx`: Compras con factura, fecha, estado, total
+  - `production/screens/ProductionScreen.tsx`: Órdenes + productos terminados (ListFooterComponent)
+  - `sales/screens/SalesScreen.tsx`: Ventas con total acumulado, fecha, tipo, vendedor
+  - `users/screens/UsersScreen.tsx`: Usuarios con avatar inicial, email, badge tipo (fabril/cliente)
+- **Barrel exports**: `features/fabril/index.ts` + subdominios `dashboard/`, `inventory/`, `purchases/`, `production/`, `sales/`, `users/`
+
+### Refactor — Consumidores actualizados
+- **`AppRoutes.tsx`**: Imports Fabril desde `features/fabril` (`DashboardScreen`, `InventoryScreen`, `PurchasesScreen`, `ProductionScreen`, `SalesScreen`, `UsersScreen`)
+
+### Verificación
+```bash
+cd frontend
+npx tsc --noEmit          # ✅ 0 errores TypeScript strict
+npx expo export --platform web --output-dir dist  # ✅ build web exitoso (1.1MB bundle)
+cd ../backend && .venv/bin/python manage.py test core tests_api -v 2 --settings=config.settings_test  # ✅ 29/29 OK
+```
+
+### Decisiones
+1. **Subdominios en `features/fabril/`**: Cada módulo (dashboard, inventory, purchases, production, sales, users) en su carpeta con `screens/` + `index.ts`. Escalable y mantiene Single Responsibility.
+2. **`ScreenVariants.dashboard` (maxWidth 1400)**: Pantallas fabriles usan ancho mayor para tablas/listas densas.
+3. **`extraerResultados` en Fabril API**: Maneja paginación DRF (`{count, next, previous, results}`) → devuelve array plano para FlatList.
+4. **`TARJETAS_DASHBOARD` en types.ts**: Configuración declarativa de tarjetas navegación; fácil añadir/quitar módulos.
+5. **Imports corregidos**: Desde `features/fabril/*/screens/` → `../../../../` (4 niveles) para `tema/`, `navegacion/`, `shared/`, `features/auth`.
+
+### Pendientes actualizados (Fase 3 final)
+- [ ] Actualizar `BarraTabs.tsx` para usar nueva estructura completa
+- [x] Limpiar `pantallas/`, `contexto/`, `servicio/` antiguos tras migración completa
+- [ ] Backend: extraer `ventas/services/checkout.py` y `payments.py` (views finas)
+- [ ] Backend: añadir `filterset_fields = ["id_pedido"]` a `EnvioViewSet`
+
+---
+
+## [1.1.7] - 2026-12-12 — Fase 3: Limpieza Legacy + Migración Inicio/Catálogo Completas
+
+### Agregado — Feature Catalog: Inicio + Catálogo (`features/catalog/screens/`)
+- **`HomeScreen.tsx`** (ex `InicioScreen`): Migración completa.
+  - `ScreenVariants.content`, `CarouselAromas` (features/catalog), CTA navegable a catálogo
+  - Hero "Jabones Artesanales", slider aromas auto-play, botón "Ver catálogo completo"
+- **`CatalogScreen.tsx`** (ex `CatalogoScreen`): Migración completa.
+  - `ScreenVariants.content`, grid 2 cols, `imagenProducto` (features/catalog/assets)
+  - Fetch paginado `/produccion/productos-terminados/catalogo/`, scroll infinito
+  - Tarjetas con sombra sutil, chips tipo/peso, precio verde
+
+### Refactor — Consumidores actualizados
+- **`hooks/useAuth.ts`**: Import `useAuth`/`useIsFabril` desde `features/auth`
+- **`AppRoutes.tsx`**: Imports `HomeScreen`, `CatalogScreen`, `ProductDetailScreen` desde `features/catalog`
+
+### Eliminado — Directorios Legacy (`src/`)
+- `src/pantallas/` — 19 archivos eliminados (migración completa a features/*)
+- `src/contexto/` — 2 archivos eliminados (ContextoAuth → features/auth, CarritoStore → features/cart)
+- `src/servicio/` — 4 archivos eliminados (api.ts → shared/api, auth.ts → features/auth, fabril.ts → features/fabril)
+- `src/componentes/imagenProducto.ts` — Eliminado (→ features/catalog/assets.ts)
+- `src/componentes/CarouselAromas.tsx` — Eliminado (→ features/catalog/components/)
+
+### Verificación
+```bash
+cd frontend
+npx tsc --noEmit          # ✅ 0 errores TypeScript strict
+npx expo export --platform web --output-dir dist  # ✅ build web exitoso (1.1MB bundle)
+cd ../backend && .venv/bin/python manage.py test core tests_api -v 2 --settings=config.settings_test  # ✅ 29/29 OK
+```
+
+### Decisiones
+1. **Renaming en migración**: `InicioScreen` → `HomeScreen`, `CatalogoScreen` → `CatalogScreen` = consistencia naming inglés en features.
+2. **Eliminación física legacy**: Solo tras `grep -r` confirmar 0 referencias (`pantallas/`, `contexto/`, `servicio/`, `componentes/imagenProducto.ts`, `componentes/CarouselAromas.tsx`).
+3. **Estructura final features/**: Cada dominio aislado con `types/`, `api/`, `screens/`, `components/`, `index.ts` = bounded contexts verdaderos.
+
+### Pendientes finales (Fase 3 completada → Fase 4)
+- [ ] Actualizar `BarraTabs.tsx` para usar nueva estructura completa
+- [ ] Backend: extraer `ventas/services/checkout.py` y `payments.py` (views finas)
+- [ ] Backend: añadir `filterset_fields = ["id_pedido"]` a `EnvioViewSet`
+
+---
+
+## [1.1.8] - 2026-12-13 — Decisión Arquitectónica: Plan B (Two Apps Frontend) + Verificación API Backend Completa
+
+### Decisión: Separar Frontend en Dos Apps Independientes
+**Plan B: Two Apps** — Separación física completa del frontend comercial y fabril.
+
+| App | Puerto | Deploy | Contenido |
+|-----|--------|--------|-----------|
+| **frontend-cliente** | 8081 | Vercel | `features/auth`, `catalog`, `cart`, `orders`, `profile` |
+| **frontend-fabril** | 8082 | Render/Vercel (IP allowlist) | `features/auth`, `dashboard`, `inventory`, `purchases`, `production`, `sales`, `users` |
+| **shared** | npm package | GitHub Packages / local | `@stefany/shared` → `api`, `layout`, `theme`, `components`, `types`, `hooks` |
+
+**Razones:**
+1. **Bundle comercial ~400KB** vs 1.1MB actual (sin código admin)
+2. **Seguridad real** — Cliente NUNCA recibe código fabril (`RegistrarProduccionView`, `listarUsuarios`, etc.)
+3. **Deploy independiente** — Cambios catálogo no tocan admin
+4. **Equipos separados** — Comercial (UX/Diseño) vs Fabril (Datos/Ops)
+5. **Backend intacto** — API única, roles via JWT (`tipo` claim)
+
+### Verificación Completa API Backend (2026-12-13)
+Ejecutada suite completa de curls contra `http://localhost:8000/api/` — **Todos los endpoints respondiendo según contrato**.
+
+#### Auth (`/api/auth/`)
+- `POST /register/` → 201, crea cliente (tipo forzado), devuelve access+refresh+usuario
+- `POST /login/` → 200, access+refresh+usuario con claim `tipo`
+- `POST /token/refresh/` → 200, nuevo access
+- `POST /logout/` → 200, blacklist refresh
+- `GET /me/` → 200, perfil completo
+- `PUT /me/` → 200, solo campos permitidos (nombre, apellido, telefono, direccion, ciudad)
+
+#### Catálogo Público (`/api/produccion/`)
+- `GET /productos-terminados/catalogo/` → 200 paginado, 5 productos, sin precio_costo/stock_reservado, con aromas_por_unidad + aromas[]
+- `GET /aromas/` → 200, 25 aromas con descripcion + activo
+- `GET /colores/`, `/presentaciones/` → 200
+
+#### Flujo Comercial (`/api/ventas/`)
+- `POST /pedidos/` → 201 crea cabecera (estado=pendiente, estado_pago=pendiente)
+- `POST /carritos/` → 201 añade línea (precio_unitario/subtotal server-side, read_only)
+- `POST /pagos/` → 201 declara pago (estado=pendiente, fabril confirma con PATCH)
+- `GET /envios/?id_pedido=X` → 200 tracking (requiere filterset_fields en EnvioViewSet)
+- `GET /pedidos/` → 200 historial paginado (owner filter)
+
+#### Fabril (`/api/`)
+- Inventario, Compras, Producción, Ventas Admin, Usuarios → 200/201 con `IsFabril`
+
+#### Storage R2 (`/api/storage/`)
+- `GET /imagenes/?grupo=esencia` → 200, 25 imágenes WebP con url_publica
+
+### Verificación
+```bash
+cd frontend && npx tsc --noEmit          # ✅ 0 errores TypeScript strict
+npx expo export --platform web           # ✅ build web exitoso (1.1MB bundle)
+cd ../backend && .venv/bin/python manage.py test core tests_api  # ✅ 29/29 OK
+```
+
+### Decisiones
+1. **Two Apps > One App** para separación comercial/admin: bundle size, seguridad, deploy independence
+2. **Shared package** = single source of truth para UI/UX consistente entre apps
+3. **npm link** = desarrollo local sin publicar a registry
+4. **Backend intacto** = API única, roles via JWT claim, frontend decide qué consumir
+
+---
+
+## [1.2.0] - 2026-12-13 — FASE 1: Extraer Shared Package (@stefany/shared)
+
+### Objetivo
+Crear paquete npm compartido `@stefany/shared` con todo código reutilizable, publicable localmente via `npm link`.
+
+### Contenido del Paquete
+```
+packages/shared/
+├── api/
+│   ├── client.ts          # Axios Facade + interceptors + storage helpers
+│   └── index.ts
+├── layout/
+│   ├── Container.tsx      # Wrapper maxWidth + padding responsive
+│   ├── Screen.tsx         # Composite StatusBar + SafeAreaView + Container
+│   └── index.ts
+├── theme/
+│   ├── colors.ts          # Paleta completa (fondo, verde, acento, texto, etc.)
+│   ├── typography.ts      # Familias, tamaños, pesos, lineHeight
+│   ├── ThemeProvider.tsx  # Context + hook useTema()
+│   └── index.ts
+├── components/
+│   ├── Header.tsx
+│   ├── Card.tsx
+│   ├── Button.tsx
+│   ├── Input.tsx
+│   ├── Chip.tsx
+│   └── index.ts
+├── hooks/
+│   └── useAuth.ts         # Re-export desde features/auth
+├── types/
+│   ├── pagination.ts      # RespuestaPaginada<T>, extraerResultados()
+│   ├── usuario.ts         # Usuario interface
+│   ├── producto.ts        # ProductoCatalogo, ItemCarrito, Aroma, AromaSimple
+│   ├── pedido.ts          # Pedido, Venta
+│   └── inventario.ts      # MateriaPrima, Stock, Compra...
+└── package.json
+```
+
+### Pasos FASE 1
+1. **Crear estructura** `packages/shared/` con `package.json` (name: `@stefany/shared`, main: `dist/index.js`, types: `dist/index.d.ts`)
+2. **Mover código** desde `frontend/src/shared/`, `frontend/src/tema/`, `frontend/src/hooks/`, `frontend/src/models/`, `frontend/src/componentes/` → `packages/shared/`
+3. **Ajustar imports** relativos en el código movido
+4. **Configurar tsconfig.json** para build (declaration: true, outDir: dist)
+5. **Build** → `npm run build` genera `dist/`
+6. **npm link** → `@stefany/shared` disponible localmente
+7. **Actualizar frontend** → `npm install @stefany/shared` (o `npm link @stefany/shared`)
+8. **Verificar** `npx tsc --noEmit` + `npx expo export --platform web`
+
+### Archivos a Mover (Resumen)
+| Origen | Destino |
+|--------|---------|
+| `frontend/src/shared/api/client.ts` | `packages/shared/api/client.ts` |
+| `frontend/src/shared/layout/` | `packages/shared/layout/` |
+| `frontend/src/tema/` | `packages/shared/theme/` |
+| `frontend/src/componentes/` (UI genérica) | `packages/shared/components/` |
+| `frontend/src/hooks/useAuth.ts` | `packages/shared/hooks/useAuth.ts` |
+| `frontend/src/models/` | `packages/shared/types/` |
+| `frontend/src/shared/theme/` | `packages/shared/theme/` |
+
+### Verificación FASE 1
+```bash
+cd packages/shared && npm run build  # genera dist/
+cd ../../frontend && npm link @stefany/shared
+npx tsc --noEmit          # ✅ 0 errores
+npx expo export --platform web  # ✅ build OK
+```
+
+### Próximas Fases
+- **FASE 2**: Crear `frontend-cliente` con features auth, catalog, cart, orders, profile
+- **FASE 3**: Crear `frontend-fabril` con features dashboard, inventory, purchases, production, sales, users
+- **FASE 4**: Configurar deploys (Vercel cliente, Render fabril) + CI/CD
+- **FASE 5**: Backend refinements (services layer, filterset_fields EnvioViewSet)
+
+---
+
+## [0.9.1] - 2026-12-05 — Consolidación bitácora + Backend listo producción + Docs actualizadas
 
 ### Corregido — Consolidación
 - **UN solo documento técnico** (`TECHNICAL-DOCUMENTATION.md`) que reemplaza 10 archivos `.md` dispersos

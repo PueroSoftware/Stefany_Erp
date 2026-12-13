@@ -260,20 +260,41 @@ Componentes UI reutilizables.
 ### `about.css` — Mínimo
 - `#Logo`, `#slogan`, `#vision`, `#mision`, `.col-sm`
 
-### `galeria.css` — Sliders full-bleed
-- `.wrap` (max-width 1200px)
-- `.content-grid` (grid 1 columna, gap 2rem)
-- `.gallery-item` (full viewport width: `100vw` + `margin-left: calc(50% - 50vw)`)
-- `.slider-wrapper` (height 320px, border-radius 16px, sombras)
-- `.slider-track` (flex nowrap, will-change, backface-visibility)
-- `.slider-img-large` (height 100%, width auto, flex 0 0 auto)
+### `galeria.css` — Estilo editorial Shikō (Fase 4, 2026-12-10)
+**Reescrito completo: de sliders marquee a secciones editoriales por familia.**
+
+**Hero galería (reutiliza .masthead de base.css):**
+- `.masthead` override: `min-height: 60vh`, `padding-top: var(--space-7)`
+
+**Secciones familia (5 × `.family-section`):**
+- `.family-section` — `padding: var(--space-7) 0` (base.css ya pone border-top entre sections)
+- `.family-grid` — grid asimétrico: móvil 1fr / desktop `60% 40%` con `gap: var(--space-7)`
+  - Alternancia de lados via `style="order: 1/2"` en HTML (imagen ↔ texto)
+- `.family-image` — `aspect-ratio: 4/5`, `border-radius: var(--radius-lg)`, `box-shadow: var(--shadow-lg)`
+  - `img` — `width: 100%`, `height: 100%`, `object-fit: cover`, hover `transform: scale(1.02)`
+- `.family-content` — `max-width: 45ch`, `margin: 0 auto` (legibilidad editorial)
+  - `.family-label` — `0.75rem`, uppercase, letter-spacing `0.15em`, color `var(--color-accent)` (terracota)
+  - `.section-title` — `clamp(2rem, 3.5vw, 3rem) / 1.15`, serif, weight 600
+  - `.lead` — `clamp(1rem, 1.5vw, 1.125rem) / 1.6`, `var(--color-text-soft)`
+- `.family-list` — `list-style: none`, `display: grid`, `gap: var(--space-3)`
+  - Móvil: 1 columna / Tablet+: `repeat(2, 1fr)`
+  - `li::before` — bullet circular `6px`, `var(--color-accent)` (terracota)
+- `.btn-family` — botón secundario: `border: 2px solid var(--color-primary)`, `border-radius: var(--radius-full)`
+  - Hover: `background: var(--color-primary)`, `color: var(--color-white)`, `translateY(-2px)`
+
+**Footer:**
+- `.footer-logo` — `height: 2.5rem`, `width: auto`, `max-width: 120px` (definido en base.css)
+
+**Eliminados (slider marquee anterior):**
+- `.wrap` max-width 1200px override
+- `.gallery-item` full-bleed `100vw` + `margin-left: calc(50% - 50vw)`
+- `.slider-wrapper` marquee (height 320px, border-radius 16px, infinite scroll 45s)
+- `.slider-track` flex nowrap + `will-change` + backface-visibility
 - `#galeria_slider_b` ajustes (gap 8px, object-fit contain)
-- Fade edges (::before/::after gradientes)
-- `.slider-dots` (override base: 10px, rgba, scale active)
-- Footer galería (margin-top 3rem)
-- `.footer-social` (SVG 18px)
-- `.social-link` compat FA (40px, rgba)
-- `.pagination` (override base: padding, border-radius)
+- Fade edges `::before/::after` gradientes blancos
+- `.slider-dots` paginación
+- `.footer-social` SVG, `.social-link` compat FA
+- `.pagination` override
 
 ### `contacto.css` — Formulario
 - `.contact-wrap`, `.contact-logo`

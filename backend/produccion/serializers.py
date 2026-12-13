@@ -13,6 +13,7 @@ from .models import (
     MermaProduccion,
     OrdenProduccion,
     Presentacion,
+    ProductoAroma,
     ProductoTerminado,
     SeguimientoProduccion,
 )
@@ -22,6 +23,58 @@ class ProductoTerminadoSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProductoTerminado
         fields = "__all__"
+
+
+class ProductoAromaSerializer(serializers.ModelSerializer):
+    """Fila de la grilla de aromas: solo id + nombre (lo mínimo para pintar)."""
+    nombre = serializers.CharField(source="id_aroma.nombre", read_only=True)
+
+    class Meta:
+        model = ProductoAroma
+        fields = ["id_producto_aroma", "id_aroma", "nombre"]
+
+
+class ProductoCatalogoSerializer(serializers.ModelSerializer):
+    """Catálogo PÚBLICO de la tienda (lo que consume el frontend).
+
+    SEGURIDAD (Regla Bronce): aquí NO se exponen `precio_costo` ni
+    `stock_reservado` — son datos internos del negocio. El cliente solo
+    ve lo que necesita para comprar.
+    """
+    # SerializerMethodField en vez de source anidado: los FK son nullables
+    # y getattr(None, "nombre") lanzaría AttributeError.
+    peso = serializers.SerializerMethodField()
+    color = serializers.SerializerMethodField()
+    aromas = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ProductoTerminado
+        fields = [
+            "id_producto",
+            "codigo_producto",
+            "nombre",
+            "descripcion",
+            "tipo",
+            "peso",
+            "color",
+            "precio_venta",
+            "stock_disponible",
+            "aromas_por_unidad",
+            "aromas",
+        ]
+
+    def get_peso(self, obj):
+        return obj.peso.nombre if obj.peso else None
+
+    def get_color(self, obj):
+        return obj.color.nombre if obj.color else None
+
+    def get_aromas(self, obj):
+        # Los aromas llegan ya precargados por prefetch_related (sin N+1)
+        return [
+            {"id": pa.id_aroma_id, "nombre": pa.id_aroma.nombre}
+            for pa in obj.aromas_permitidos.filter(activo=True)
+        ]
 
 
 class FormulaProductoSerializer(serializers.ModelSerializer):

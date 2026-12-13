@@ -23,6 +23,10 @@ export function Chips({ label, active, onPress }: { label: string; active: boole
   return (<TouchableOpacity style={[styles.chip, active && styles.chipActivo]} onPress={onPress}><Text style={active ? { color: "#FFF" } : { color: "#1A1A1A" }}>{label}</Text></TouchableOpacity>);
 }
 
+// NOTA: CarouselAromas e imagenProducto movidos a features/catalog/
+// import { CarouselAromas } from "../features/catalog";
+// import { imagenProducto } from "../features/catalog";
+
 const styles = StyleSheet.create({
   header: { backgroundColor: "#1D1D1B", padding: 16, alignItems: "center" },
   titulo: { color: "#EADDCC", fontSize: 20, fontWeight: "700" },

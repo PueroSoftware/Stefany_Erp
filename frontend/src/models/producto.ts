@@ -1,3 +1,50 @@
+// Tipos alineados con backend: ProductoCatalogoSerializer (público) + ProductoTerminadoSerializer (admin)
+
+/** Aroma del catálogo público (GET /produccion/aromas/) — incluye descripción y estado */
+export interface Aroma {
+  id_aroma: number;
+  nombre: string;
+  descripcion: string;
+  activo: boolean;
+}
+
+/** Aroma anidado en ProductoCatalogo (solo id + nombre) */
+export interface AromaSimple {
+  id: number;
+  nombre: string;
+}
+
+export interface ProductoCatalogo {
+  id_producto: number;
+  codigo_producto: string;
+  nombre: string;
+  descripcion: string;
+  tipo: "jabon" | "kit" | "promocion" | "muestra";
+  peso: string | null;
+  color: string | null;
+  precio_venta: string;
+  stock_disponible: number;
+  aromas_por_unidad: number;
+  aromas: AromaSimple[];
+}
+
+export interface ItemCarrito {
+  id_producto: number;
+  codigo_producto: string;
+  nombre: string;
+  precio_venta: string;
+  cantidad: number;
+  aromas_seleccionados: number[];
+  peso: string | null;
+}
+
+export interface CatalogoResponse {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: ProductoCatalogo[];
+}
+
 export interface ProductoTerminado {
   id_producto: number;
   codigo_producto: string;
