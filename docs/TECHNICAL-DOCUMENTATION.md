@@ -2607,14 +2607,51 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/auth/me/ | jq .
 
 ---
 
-## 23. Estado Final Sincronizado (Bitácora ↔ Documento Técnico)
+## 23. Pantallas de frontend-fabril (Registro Técnico 2026-12-14)
+
+### 23.1 Ya Implementadas (9)
+
+| Pantalla | Archivo | Endpoint Backend | Navegación (`NombrePantalla`) |
+|----------|---------|------------------|-------------------------------|
+| Login | `src/features/auth/screens/LoginScreen.tsx` | `POST /api/auth/login/` | `login` |
+| Register | `src/features/auth/screens/RegisterScreen.tsx` | `POST /api/auth/register/` | `register` |
+| Dashboard | `src/features/dashboard/screens/DashboardScreen.tsx` | `GET /api/inventario/materias-primas/`, `compras`, `produccion`, `ventas` | `dashboard` |
+| Inventario | `src/features/inventario/screens/InventoryScreen.tsx` | `GET /api/inventario/materias-primas/`, `stock-materias-primas/` | `inventario` |
+| Compras | `src/features/compras/screens/PurchasesScreen.tsx` | `GET /api/compras/compras/` | `compras` |
+| Producción | `src/features/produccion/screens/ProductionScreen.tsx` | `GET /api/produccion/ordenes-produccion/`, `productos-terminados/` | `produccion` |
+| Ventas | `src/features/ventas/screens/SalesScreen.tsx` | `GET /api/ventas/ventas/` | `ventas` |
+| Usuarios | `src/features/usuarios/screens/UsersScreen.tsx` | `GET /api/usuarios/` | `usuarios` |
+| Perfil | `src/features/profile/screens/ProfileScreen.tsx` | `GET/PATCH /api/auth/me/` | `perfil` |
+
+### 23.2 Pendientes por Implementar (~26)
+
+| Módulo | Pantallas | Endpoints Backend | `NombrePantalla` a añadir |
+|--------|-----------|-------------------|---------------------------|
+| **Maestros** | Categorías (lista + form), Aromas (lista + form), Presentaciones (lista + form), Colores (lista + form) | `inventario/categorias/`, `produccion/aromas/`, `produccion/presentaciones/`, `produccion/colores/` | `categorias`, `categoriaForm`, `aromas`, `aromaForm`, `presentaciones`, `presentacionForm`, `colores`, `colorForm` |
+| **Inventario** | MateriaPrimaForm (crear/editar), Stock/lotes, Movimientos, Mermas | `inventario/materias-primas/`, `stock-materias-primas/`, `movimientos-stock/`, `mermas-stock/` | `materiaPrimaForm`, `stock`, `movimientos`, `mermasStock` |
+| **Compras** | ProveedorForm (crear/editar), RegistrarCompra (form principal), DetalleCompra | `compras/proveedores/`, `compras/sp/registrar-compra/`, `compras/detalles-compra/` | `proveedorForm`, `registrarCompra`, `detalleCompra` |
+| **Producción** | ProductoTerminadoForm (con imagen), Fórmula, RegistrarProducción, DetalleOrden, MermasProducción, Seguimiento | `produccion/productos-terminados/`, `produccion/formula-producto/`, `produccion/sp/registrar-produccion/`, `produccion/detalles-fase-produccion/`, `produccion/mermas-produccion/`, `produccion/seguimientos-produccion/` | `productoForm`, `formula`, `registrarProduccion`, `detalleOrden`, `mermasProduccion`, `seguimiento` |
+| **Ventas / POS** | **Login POS** (SVG `Pos-wireframe-Login.svg`), Pedidos (cambiar estado), DetallePedido, POS, POSCheckout, Recibo, Pagos (validar), Envíos | `ventas/pedidos/`, `ventas/detalles-venta/`, `ventas/ventas/`, `ventas/pagos/`, `ventas/envios/` | `loginPos`, `pedidos`, `detallePedido`, `pos`, `posCheckout`, `recibo`, `pagos`, `envios` |
+| **Usuarios** | UsuarioForm (crear/editar), Lista clientes | `usuarios/` | `usuarioForm`, `clientes` |
+
+### 23.3 Wireframes de Referencia (Fuente de Diseño)
+
+| Tipo | Ubicación | Pantallas |
+|------|-----------|-----------|
+| **Fabril Móvil** | `RecursosTecnicos/.../tienda-Fabril/xml-RN/*.svg` | dashboard, inventario, ordenes, producto_terminado, formula, compras, proveedores, login |
+| **Fabril Desktop** | `RecursosTecnicos/.../tienda-Fabril/xml-designer/*.svg` | dashboard, inventario, proveedores, producto_terminado, compras, ordenes, formula |
+| **POS** | `RecursosTecnicos/.../tienda-Pos/*.svg` | Login, Productos, Checkout, FormUsuario, Historial, Opcion2-Presentacion, FormProducto, Recibo, DetallePedido, Envios, Usuarios |
+
+---
+
+## 24. Estado Final Sincronizado (Bitácora ↔ Documento Técnico)
 
 | Documento | Sección Actualizada | Fecha |
 |-----------|---------------------|-------|
-| `docs/BITACORA.md` | Entrada 2026-12-13 (FASE 1.5/2/3 + Servicios + URLs Firefox) | 2026-12-13 |
-| `docs/TECHNICAL-DOCUMENTATION.md` | Secciones 22 (URLs) + 23 (Sync) + Changelog [0.8.0] | 2026-12-13 |
+| `docs/BITACORA.md` | Entrada 2026-12-13 (FASE 1.5/2/3 + Servicios + URLs Firefox) + **§ Pantallas fabril** | 2026-12-14 |
+| `docs/TECHNICAL-DOCUMENTATION.md` | Secciones 22 (URLs) + **23 (Pantallas fabril)** + 24 (Sync) + Changelog [0.8.0] | 2026-12-14 |
 
-**Ambos documentos ahora reflejan el mismo estado:** Monorepo consolidado, 2 frontends operativos, stack Docker healthy, URLs de acceso documentadas para Firefox, credenciales de prueba listas.
+**Ambos documentos ahora reflejan el mismo estado:** Monorepo consolidado, 2 frontends operativos, stack Docker healthy, URLs de acceso documentadas para Firefox, credenciales de prueba listas, **registro completo de pantallas frontend-fabril con endpoints y wireframes**.
 
 ---
 

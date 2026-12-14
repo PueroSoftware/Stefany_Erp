@@ -2300,6 +2300,36 @@ curl -X POST http://localhost:8000/api/auth/login/ \
 
 ---
 
+#### Pantallas de frontend-fabril (Registro actualizado 2026-12-14)
+
+##### Ya implementadas (9)
+| Pantalla | Archivo | Endpoint | Estado |
+|---|---|---|---|
+| Login | `src/features/auth/screens/LoginScreen.tsx` | `POST /api/auth/login/` | ✅ |
+| Register | `src/features/auth/screens/RegisterScreen.tsx` | `POST /api/auth/register/` | ✅ |
+| Dashboard | `src/features/dashboard/screens/DashboardScreen.tsx` | `GET /api/inventario/materias-primas/`, `compras`, `produccion`, `ventas` | ✅ |
+| Inventario | `src/features/inventario/screens/InventoryScreen.tsx` | `GET /api/inventario/materias-primas/`, `stock-materias-primas/` | ✅ |
+| Compras | `src/features/compras/screens/PurchasesScreen.tsx` | `GET /api/compras/compras/` | ✅ |
+| Producción | `src/features/produccion/screens/ProductionScreen.tsx` | `GET /api/produccion/ordenes-produccion/`, `productos-terminados/` | ✅ |
+| Ventas | `src/features/ventas/screens/SalesScreen.tsx` | `GET /api/ventas/ventas/` | ✅ |
+| Usuarios | `src/features/usuarios/screens/UsersScreen.tsx` | `GET /api/usuarios/` | ✅ |
+| Perfil | `src/features/profile/screens/ProfileScreen.tsx` | `GET/PATCH /api/auth/me/` | ✅ |
+
+##### Pendientes por implementar (~26)
+| Módulo | Pantallas | Endpoints backend |
+|---|---|---|
+| **Maestros** | Categorías (lista + form), Aromas (lista + form), Presentaciones (lista + form), Colores (lista + form) | `inventario/categorias/`, `produccion/aromas/`, `produccion/presentaciones/`, `produccion/colores/` |
+| **Inventario** | MateriaPrimaForm (crear/editar), Stock/lotes, Movimientos, Mermas | `inventario/materias-primas/`, `stock-materias-primas/`, `movimientos-stock/`, `mermas-stock/` |
+| **Compras** | ProveedorForm (crear/editar), RegistrarCompra (form principal), DetalleCompra | `compras/proveedores/`, `compras/sp/registrar-compra/`, `compras/detalles-compra/` |
+| **Producción** | ProductoTerminadoForm (con imagen), Fórmula, RegistrarProducción, DetalleOrden, MermasProducción, Seguimiento | `produccion/productos-terminados/`, `produccion/formula-producto/`, `produccion/sp/registrar-produccion/`, `produccion/detalles-fase-produccion/`, `produccion/mermas-produccion/`, `produccion/seguimientos-produccion/` |
+| **Ventas / POS** | **Login POS** (SVG `Pos-wireframe-Login.svg`), Pedidos (cambiar estado), DetallePedido, POS, POSCheckout, Recibo, Pagos (validar), Envíos | `ventas/pedidos/`, `ventas/detalles-venta/`, `ventas/ventas/`, `ventas/pagos/`, `ventas/envios/` |
+| **Usuarios** | UsuarioForm (crear/editar), Lista clientes | `usuarios/` |
+
+##### Wireframes disponibles (fuente de diseño)
+- `RecursosTecnicos/.../tienda-Fabril/xml-RN/*.svg` (móvil): dashboard, inventario, ordenes, producto_terminado, formula, compras, proveedores, login
+- `RecursosTecnicos/.../tienda-Fabril/xml-designer/*.svg` (desktop): dashboard, inventario, proveedores, producto_terminado, compras, ordenes, formula
+- `RecursosTecnicos/.../tienda-Pos/*.svg` (POS): Login, Productos, Checkout, FormUsuario, Historial, Opcion2-Presentacion, FormProducto, Recibo, DetallePedido, Envios, Usuarios
+
 #### Lo que acabas de aprender (Sesión 2026-12-13 completa)
 1. **Monorepo real ≠ carpeta compartida** — Workspaces npm + `tsc-alias` + barrel exports = una sola fuente de verdad comprobable
 2. **Verificar export web > confiar en dev server** — `expo export --platform web` + `strings bundle.js` confirma código real, no plantilla
