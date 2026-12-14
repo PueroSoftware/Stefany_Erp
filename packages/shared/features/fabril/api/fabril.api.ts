@@ -9,11 +9,18 @@
 // =====================================================================
 
 import { api } from "@/api";
-import { extraerResultados } from "@/models/paginacion";
-import type { MateriaPrima, StockMateriaPrima, Compra, Proveedor, OrdenProduccion } from "@/models/inventario";
-import type { ProductoTerminado } from "@/models/producto";
-import type { Pedido, Venta } from "@/models/pedido";
-import type { Usuario } from "@/types";
+import {
+  extraerResultados,
+  type Compra,
+  type MateriaPrima,
+  type OrdenProduccion,
+  type Pedido,
+  type ProductoTerminado,
+  type Proveedor,
+  type StockMateriaPrima,
+  type Usuario,
+  type Venta,
+} from "@/types";
 
 // ---- INVENTARIO ----------------------------------------------------------
 

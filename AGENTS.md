@@ -196,22 +196,15 @@
    
     
    
-  **Esto es para ingresar como Fabril Como Operador:**  
-   
-    
-   
- Usuario : fabril@tiendasoap.com'  
-   
-  Nombre : operador  
-   
-  Password: /T8D8!An88!u%wsCW0  
-   
- correo  
-   
- [fabril@tiendasoap.com  
-   
-    
-   
-    
-   
-  ](mailto:fabril@tiendasoap.com "mailto:fabril@tiendasoap.com")  
+
+**Esto es para ingresar como Fabril Como Operador:**
+
+Usuario : fabril@tiendasoap.com
+
+Nombre : operador
+
+Password: [ROTADA - cambiar en BD y actualizar aquí]
+
+correo
+
+[fabril@tiendasoap.com](mailto:fabril@tiendasoap.com)

@@ -7,7 +7,7 @@
     "icon": "./src/assets/marca/logo.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./src/assets/hero.png",
+      "image": "./src/assets/marca/logo.png",
       "resizeMode": "contain",
       "backgroundColor": "#FAF8F5"
     },

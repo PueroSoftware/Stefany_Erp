@@ -1,0 +1,13 @@
+{
+  "name": "stefany-erp",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "frontend-cliente",
+    "frontend-fabril"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace @stefany/shared"
+  }
+}

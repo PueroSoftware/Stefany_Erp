@@ -1,12 +1,8 @@
-// src/features/fabril/index.ts
-// Barrel export para el feature Fabril (área administrativa).
-// API pública: subdominios + api + types.
+// src/features/index.ts
+// Barrel export para features locales de fabril (auth, profile).
+// Las pantallas fabril (dashboard, inventory, etc.) vienen de @stefany/shared.
 
+export * from "./auth";
+export * from "./profile";
 export * from "./types";
 export * from "./api/fabril.api";
-export { DashboardScreen } from "./dashboard";
-export { InventoryScreen } from "./inventory";
-export { PurchasesScreen } from "./purchases";
-export { ProductionScreen } from "./production";
-export { SalesScreen } from "./sales";
-export { UsersScreen } from "./users";

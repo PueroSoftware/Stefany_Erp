@@ -1,9 +1,9 @@
 import React from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useAuth, useIsFabril, useNavegacion, NombrePantalla, ProveedorNavegacion } from "@stefany/shared";
+import { useAuth, useIsFabril, useNavegacion, NombrePantalla } from "@stefany/shared";
 import { colores } from "@stefany/shared";
-import { BarraTabs, ES_RAIZ_FABRIL } from "./BarraTabs";
+import { BarraTabs } from "./BarraTabs";
 
 // ── Pantallas de autenticación ──────────────────────────────────────────────
 import { LoginScreen } from "../features/auth/screens/LoginScreen";

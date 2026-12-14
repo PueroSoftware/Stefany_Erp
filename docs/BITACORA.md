@@ -2117,3 +2117,129 @@ npx expo export --platform web  # ✅ build OK
 2. **Shared package** = single source of truth para UI/UX consistente entre apps
 3. **npm link** = desarrollo local sin publicar a registry
 4. **Backend intacto** = API única, roles via JWT claim, frontend decide qué consumir
+
+---
+
+## 📅 DICIEMBRE 2026
+
+### 2026-12-13 — FASE 1.5 + FASE 2 + FASE 3 Completadas: Monorepo Consolidado + Dos Frontends Ejecutables
+
+#### Hecho (Estado real verificado)
+
+**FASE 1.5 — Consolidación del Monorepo (npm workspaces + shared limpio)**
+
+| Acción | Evidencia |
+|--------|-----------|
+| **npm workspaces** en raíz (`package.json`) | `workspaces: ["packages/*", "frontend-cliente", "frontend-fabril"]` — un `node_modules`, un `package-lock.json`, un React 19.2.3 |
+| **Build shared con `tsc-alias`** | `packages/shared/package.json`: `build: "rm -rf dist && tsc && tsc-alias -p tsconfig.json -f"` — `dist/` sin alias `@/` |
+| **Eliminado `models/` → `types/` barrel** | `packages/shared/types/index.ts` exporta todo; `fabril.api.ts` usa `@/types` |
+| **Eliminado `hooks/` vacío** | Ya no existe `packages/shared/hooks/` |
+| **Versiones pinneadas por Expo 57** | `react 19.2.3`, `react-dom 19.2.3`, `react-native 0.86.3`, `@react-native-async-storage/async-storage 2.2.0`, `@types/react ~19.2.4` |
+| **TypeCheck 0 errores** | `tsc --noEmit` en `packages/shared`, `frontend-cliente`, `frontend-fabril` → ✅ |
+| **`expo install --check` OK** | Ambas apps sin discrepancias de dependencias |
+
+**FASE 2 — `frontend-cliente` (App Comercial) — Entry Point + Export Verificado**
+
+| Archivo | Cambio |
+|---------|--------|
+| `frontend-cliente/index.ts` | `./App` → `./src/App` (entry real) |
+| `frontend-cliente/App.tsx` | **Borrado** (plantilla Expo por defecto) |
+| `frontend-cliente/app.json` | `splash.image`: `hero.png` → `marca/logo.png` (archivo existe) |
+
+**Verificación `expo export --platform web`:**
+- Bundle: **1.1 MB** (`_expo/static/js/web/index-*.js`)
+- Contenido real confirmado via `strings`: `"Tienda Jabones"`, `"Inicia sesión"`, `"Catálogo"`, `"Carrito"`, `"Checkout"`, `"Historial"`
+- **0 ocurrencias** de "Open up App.tsx" (plantilla)
+
+**FASE 3 — `frontend-fabril` (App Admin) — Entry Point + Limpieza + Export Verificado**
+
+| Archivo | Cambio |
+|---------|--------|
+| `frontend-fabril/index.ts` | **Creado** (entry point `./src/App`) |
+| `frontend-fabril/app.json` | Movido de `src/` a raíz + `splash.image` fix |
+| `frontend-fabril/package.json` | Deps Expo completas (igual que cliente) |
+| `frontend-fabril/src/navegacion/AppRoutes.tsx` | Imports muertos eliminados: `ProveedorNavegacion`, `ES_RAIZ_FABRIL` |
+| `frontend-fabril/src/features/fabril/` | **Borrado** (duplicados locales no usados — usan `@stefany/shared`) |
+| `frontend-fabril/src/features/dashboard\|inventory\|production\|purchases\|sales\|users/` | **Borrados** (duplicados locales) |
+| `frontend-fabril/src/features/index.ts` | Reescrito: solo exporta `auth`, `profile`, `types`, `api/fabril.api` |
+
+**Verificación `expo export --platform web`:**
+- Bundle: **1.1 MB** (2 chunks)
+- Contenido real confirmado via `strings`: `"Dashboard"`, `"Inventario"`, `"Compras"`, `"Producción"`, `"Ventas"`, `"Usuarios"`
+- **0 ocurrencias** de "Open up App.tsx"
+
+**Estado del Backend + Docker (sin cambios en esta sesión):**
+- `docker compose up -d postgres backend` → **healthy**
+- `curl http://localhost:8000/admin/` → **302** (Django vivo)
+- `curl http://localhost:8000/api/auth/me/` con token → **200**
+- pgAdmin corriendo en `:5050` (marcado para eliminación)
+
+#### Archivos Principales Modificados/Creados
+```
+# FASE 1.5
+packages/shared/package.json          # build con tsc-alias, prepare
+packages/shared/tsconfig.json         # paths limpio (sin @/* en fabril)
+packages/shared/features/fabril/api/fabril.api.ts  # imports @/types
+packages/shared/types/index.ts        # barrel export completo
+# (eliminados: packages/shared/models/*, packages/shared/hooks/)
+
+# FASE 2
+frontend-cliente/index.ts             # ./src/App
+frontend-cliente/app.json             # splash → marca/logo.png
+# (eliminado: frontend-cliente/App.tsx)
+
+# FASE 3
+frontend-fabril/index.ts              # NUEVO entry point
+frontend-fabril/app.json              # movido a raíz + splash fix
+frontend-fabril/package.json          # deps completas
+frontend-fabril/src/navegacion/AppRoutes.tsx  # imports limpios
+frontend-fabril/src/features/index.ts # solo auth/profile/types/api
+# (eliminados: frontend-fabril/src/features/fabril/*, dashboard, inventory, production, purchases, sales, users)
+
+# Raíz
+package.json                          # workspaces configurado
+package-lock.json                     # NUEVO (unificado)
+```
+
+#### Verificaciones de Calidad (Todas OK)
+```bash
+# TypeScript strict en todo el monorepo
+cd packages/shared && npx tsc --noEmit        # ✅ 0 errores
+cd frontend-cliente && npx tsc --noEmit       # ✅ 0 errores
+cd frontend-fabril && npx tsc --noEmit        # ✅ 0 errores
+
+# Build shared (genera dist/ limpio)
+npm run build:shared                          # ✅ tsc + tsc-alias OK
+
+# Expo doctor (cliente)
+cd frontend-cliente && npx expo-doctor        # 20/21 (1 warning: splash obsoleto + icon no cuadrado)
+
+# Export web (ambas con código real)
+cd frontend-cliente && npx expo export --platform web  # ✅ 1.1 MB bundle real
+cd frontend-fabril && npx expo export --platform web   # ✅ 1.1 MB bundle real
+```
+
+#### Decisiones Técnicas Clave (Confirmadas)
+1. **npm workspaces > npm link** — Un solo `node_modules`, deduplicación automática, `tsc-alias` resuelve `@/` en `dist/`
+2. **`models/` → `types/`** — Un solo barrel `@/types`, elimina duplicación `models/` + `types/`
+3. **`tsc-alias -f` obligatorio** — Reescribe imports `@/` a relativos con `.js` en `dist/*.js` y `.d.ts`
+4. **Fabril usa shared features** — 6 pantallas admin vienen de `@stefany/shared/features/fabril/`, no código local duplicado
+5. **Login/Register/BarraTabs por app** — No en shared (distintas UX, mismos tokens)
+
+#### Pendientes Inmediatos (Próxima sesión)
+- [ ] **Rotar contraseña** en `AGENTS.md` (ya en historial GitLab/GitHub) — **CRÍTICO**
+- [ ] Crear `backend/.dockerignore` (evita 137 MB `.venv` en imagen)
+- [ ] Eliminar `pgadmin` de `docker-compose.yml` + `docker volume rm stefany-pgadmin-data`
+- [ ] Commit + push estado actual (42 cambios pendientes)
+- [ ] `.env.production` por app con `EXPO_PUBLIC_API_URL`
+- [ ] `vercel.json` para deploy cliente
+- [ ] CI: `typecheck` + `expo export` en GitLab/GitHub Actions
+
+---
+
+#### Lo que acabas de aprender (Sesión 2026-12-13)
+1. **Monorepo real ≠ carpeta compartida** — Workspaces npm + `tsc-alias` + barrel exports = una sola fuente de verdad comprobable
+2. **Verificar export web > confiar en dev server** — `expo export --platform web` + `strings bundle.js` confirma código real, no plantilla
+3. **Eliminar duplicados antes de crear** — Fabril tenía 6 pantallas locales idénticas a shared; borrarlas evitó divergencia futura
+4. **Entry point explícito (`index.ts`)** — Expo SDK 57 usa `index.ts` en raíz; `App.tsx` en raíz es legacy y confunde
+5. **Orden de operaciones importa** — TypeCheck → Build shared → Export apps → Verificar bundles → *Entonces* tocar Docker/compose

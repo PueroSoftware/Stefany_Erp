@@ -2316,4 +2316,187 @@ git remote -v
 
 ---
 
-**Última actualización:** 2026-12-05 — Consolidación completa, BD radiografiada (39 tablas, 144 índices, 6 CHECK, 8 GENERATED), 29/29 tests, `docker-compose.yml` reproducible, un solo documento técnico fuente de verdad.
+## 19. Changelog Extendido — FASE 1.5 / 2 / 3 (2026-12-13)
+
+### [0.8.0] - 2026-12-13 — Monorepo Consolidado + Dos Frontends Ejecutables
+
+#### Añadido — FASE 1.5: Workspaces npm + Shared Package Limpio
+- **Monorepo con npm workspaces** (`package.json` raíz): `packages/*`, `frontend-cliente`, `frontend-fabril`
+  - Un solo `node_modules`, un solo `package-lock.json`, React 19.2.3 deduplicado
+  - `npm run build:shared` → `tsc + tsc-alias -f` genera `packages/shared/dist/` sin alias `@/`
+- **Shared package `@stefany/shared` v1.0.0** publicado localmente via workspaces
+  - `api/client.ts`: Axios Facade + interceptors JWT + `EXPO_PUBLIC_API_URL` support
+  - `layout/Screen.tsx`: Variantes `content`(1100), `form`(520), `dashboard`(1400), `full`, `modal`
+  - `layout/Container.tsx`: Responsive max-width + padding por breakpoint (mobile/tablet/desktop)
+  - `theme/colors.ts`: Paleta crema/verde/miel/cítrico/floral/café + insignia dorada (fuente: `gemini-code-5.xml`)
+  - `theme/typography.ts`: `Manuscrita` (títulos tarjeta) + `System` (UI), escala 12-28px
+  - `theme/ThemeProvider.tsx`: Context + `useTema()` hook
+  - `navigation/`: `ContextoNavegacion`, `useNavegacion`, `useAuth`, `useIsFabril`
+  - `features/auth/`: AuthContext + API + tipos (compartido entre apps)
+  - `features/fabril/`: 6 pantallas admin + API (`DashboardScreen`, `InventoryScreen`, `PurchasesScreen`, `ProductionScreen`, `SalesScreen`, `UsersScreen`)
+  - `features/profile/`: ProfileScreen + API
+  - `types/`: Barrel export único (`usuario`, `producto`, `pedido`, `inventario`, `paginacion`)
+- **Eliminado código muerto**: `packages/shared/models/` (→ `types/`), `packages/shared/hooks/` (vacío)
+- **Versiones pinneadas Expo 57**: `react 19.2.3`, `react-native 0.86.3`, `@react-native-async-storage/async-storage 2.2.0`, `@types/react ~19.2.4`
+- **TypeScript strict 0 errores** en las 3 workspaces (`tsc --noEmit`)
+
+#### Añadido — FASE 2: `frontend-cliente` (App Comercial) Operativa
+- **Entry point real**: `frontend-cliente/index.ts` → `./src/App` (borrado `App.tsx` plantilla)
+- **Splash fix**: `app.json` usa `src/assets/marca/logo.png` (existe, 5938×4496)
+- **Pantallas completas (12)**:
+  - `auth/`: LoginScreen, RegisterScreen, AuthContext
+  - `catalog/`: HomeScreen, CatalogScreen, ProductDetailScreen, CarouselAromas
+  - `cart/`: CartScreen (Zustand persist), CheckoutScreen, ConfirmationScreen
+  - `orders/`: PaymentScreen, DeliveryScreen, HistoryScreen
+  - `profile/`: ProfileScreen
+- **Export web verificado**: `expo export --platform web` → **1.1 MB bundle** con contenido real ("Tienda Jabones", "Inicia sesión", "Catálogo", "Carrito", "Checkout", "Historial"), **0 plantilla**
+
+#### Añadido — FASE 3: `frontend-fabril` (App Admin) Operativa
+- **Entry point creado**: `frontend-fabril/index.ts` → `./src/App`
+- **Configuración completa**: `app.json` en raíz, `package.json` con deps Expo idénticas a cliente
+- **Limpieza de duplicados**: Eliminados `src/features/fabril/` (6 pantallas), `dashboard/`, `inventory/`, `production/`, `purchases/`, `sales/`, `users/` locales — **usan `@stefany/shared/features/fabril/`**
+- **Navegación limpia**: `AppRoutes.tsx` sin imports muertos (`ProveedorNavegacion`, `ES_RAIZ_FABRIL`)
+- **Features locales mínimas**: `auth/`, `profile/`, `api/fabril.api.ts`, `types.ts`
+- **Export web verificado**: `expo export --platform web` → **1.1 MB bundle** (2 chunks) con "Dashboard", "Inventario", "Compras", "Producción", "Ventas", "Usuarios", **0 plantilla**
+
+#### Corregido — Arquitectura Frontend
+- **Shared features fabril = fuente única**: Ambas apps consumen las 6 pantallas admin desde `@stefany/shared` (Single Source of Truth)
+- **Login/Register/BarraTabs por app**: No en shared (distinta UX comercial vs admin, mismos tokens visuales)
+- **`fabril.api.ts` tipado**: Usa barrel `@/types` → `MateriaPrima`, `StockMateriaPrima`, `OrdenProduccion`, `Venta`
+
+#### Corregido — Docker/Compose (Estado Actual)
+- Backend + PostgreSQL 16 corriendo en Docker (`docker compose up -d postgres backend`)
+  - Postgres: `5433:5432`, healthcheck `pg_isready` → **healthy**
+  - Backend: `8000:8000`, bind mount `./backend:/app` (hot reload), `runserver` dev
+  - pgAdmin: **corriendo en `:5050` (marcado para eliminación)**
+
+#### Seguridad — Hallazgos Pendientes (S-10, S-11, S-12, S-13)
+| ID | Hallazgo | Severidad | Remediación |
+|----|----------|-----------|-------------|
+| **S-10** | Contraseña en `AGENTS.md` trackeado + pusheado a GitLab/GitHub | 🔴 **CRÍTICA** | Rotar credencial en BD + limpiar archivo |
+| S-11 | Tokens en AsyncStorage (web) vs SecureStore (nativo) | 🟡 Media | `expo-secure-store` en nativo; evaluar cookie HttpOnly |
+| S-12 | `EXPO_PUBLIC_API_URL` no definida (default `localhost:8000`) | 🟡 Media | `.env.production` por app + inyección CI |
+| S-13 | pgAdmin `admin123` expuesto en `:5050` | 🟡 Media | Eliminar servicio + `docker volume rm stefany-pgadmin-data` |
+
+---
+
+## 20. Estado Actual del Proyecto (Snapshot 2026-12-13)
+
+### ✅ Completado y Verificado
+| Componente | Estado | Verificación |
+|------------|--------|--------------|
+| Backend Django 6.0.8 | ✅ Corriendo en Docker | `curl /admin/` → 302, 29/29 tests OK |
+| PostgreSQL 16 | ✅ Healthy en Docker | `pg_isready` via healthcheck |
+| Shared Package | ✅ Build limpio | `npm run build:shared` → `dist/` 37 módulos |
+| Frontend Cliente | ✅ Export web real | 1.1 MB bundle, 12 pantallas, strings verificados |
+| Frontend Fabril | ✅ Export web real | 1.1 MB bundle, 9 pantallas (3 locales + 6 shared) |
+| TypeScript Strict | ✅ 0 errores | 3 workspaces `tsc --noEmit` |
+| npm Workspaces | ✅ Funcionando | `@stefany/shared` resuelto por symlink |
+
+### ⚠️ En Progreso / Pendiente Inmediato
+| Tarea | Bloqueante | Acción |
+|-------|------------|--------|
+| Rotar contraseña `AGENTS.md` | **CRÍTICA** | Cambiar en BD + limpiar archivo |
+| `.dockerignore` backend | Imagen 137 MB | Crear archivo |
+| Eliminar pgAdmin | Superficie ataque | Editar compose + `docker volume rm` |
+| Commit + push | 42 cambios | `git add -A && git commit` |
+| Deploy config (Vercel/Render) | Sin deploy | `.env.production`, `vercel.json`, CI |
+
+### ❌ No Iniciado
+- CI/CD (GitLab/GitHub Actions: `typecheck` + `expo export`)
+- Backend producción (gunicorn, whitenoise, `STATIC_ROOT`, healthcheck)
+- Optimización assets (213 MB sliders duplicados → WebP/R2)
+- Separación paleta fabril (`coloresFabril` vs `coloresCliente`)
+- Limpieza `frontend/` legacy
+
+---
+
+## 21. Comandos de Desarrollo Actualizados (2026-12-13)
+
+### 21.1 Monorepo Completo
+
+```bash
+# Raíz del proyecto
+cd /home/josephpuero/Proyectos/Web/stefany_erp
+
+# Build shared package (siempre primero)
+npm run build:shared
+
+# TypeCheck todo el monorepo
+cd packages/shared && npx tsc --noEmit
+cd ../../frontend-cliente && npx tsc --noEmit
+cd ../frontend-fabril && npx tsc --noEmit
+
+# Verificar dependencias Expo
+cd frontend-cliente && npx expo install --check
+cd ../frontend-fabril && npx expo install --check
+```
+
+### 21.2 Backend (Docker)
+
+```bash
+# Levantar solo BD + Backend (sin pgAdmin)
+docker compose up -d postgres backend
+
+# Ver estado
+docker compose ps
+# postgres → Up ... (healthy)  ← OBLIGATORIO
+# backend  → Up ...
+
+# Ver logs backend
+docker compose logs -f backend
+
+# Migraciones (dentro del contenedor)
+docker compose exec backend python manage.py migrate
+
+# Shell Django
+docker compose exec backend python manage.py shell
+```
+
+### 21.3 Frontend (Desarrollo Local — Sin Docker)
+
+```bash
+# Terminal 1: Backend (Docker) ya corriendo en :8000
+
+# Terminal 2: Cliente web en :8082
+cd frontend-cliente && npx expo start --web --port 8082
+
+# Terminal 3: Fabril web en :8083
+cd frontend-fabril && npx expo start --web --port 8083
+
+# Verificar ambos responden
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8082  # → 200
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8083  # → 200
+```
+
+### 21.4 Export Producción (Static Web)
+
+```bash
+# Cliente
+cd frontend-cliente && npx expo export --platform web --output-dir dist
+# → frontend-cliente/dist/ (servir con Vercel/Netlify/CDN)
+
+# Fabril
+cd frontend-fabril && npx expo export --platform web --output-dir dist
+# → frontend-fabril/dist/
+```
+
+### 21.5 Git / Deploy
+
+```bash
+# Commit convencional (estado actual)
+git add -A
+git commit -m "feat: FASE 1.5+2+3 - Monorepo workspaces + 2 frontends ejecutables
+- Shared: npm workspaces, tsc-alias, types barrel, models/hooks removidos
+- Cliente: entry real, splash fix, 12 pantallas, export 1.1MB real
+- Fabril: entry creado, duplicados removidos, 9 pantallas, export 1.1MB real
+- TypeCheck 0 errores en 3 workspaces, expo-doctor 20/21"
+
+# Push a ambos remotos
+git push origin main
+git push github main
+```
+
+---
+
+**Última actualización:** 2026-12-13 — FASE 1.5 (workspaces + shared limpio) + FASE 2 (cliente operativo) + FASE 3 (fabril operativo) completadas y verificadas. Monorepo consolidado, dos apps Expo 57 exportando web con código real, TypeScript strict 0 errores, backend en Docker healthy. Pendiente crítico: rotar contraseña en `AGENTS.md`.
