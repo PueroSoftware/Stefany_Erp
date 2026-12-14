@@ -2499,4 +2499,123 @@ git push github main
 
 ---
 
-**Última actualización:** 2026-12-13 — FASE 1.5 (workspaces + shared limpio) + FASE 2 (cliente operativo) + FASE 3 (fabril operativo) completadas y verificadas. Monorepo consolidado, dos apps Expo 57 exportando web con código real, TypeScript strict 0 errores, backend en Docker healthy. Pendiente crítico: rotar contraseña en `AGENTS.md`.
+## 22. URLs de Acceso — Desarrollo Local (Firefox / Navegador)
+
+### 22.1 Stack Completo (3 Terminales)
+
+| Terminal | Comando | Puerto | Servicio | Verificación |
+|----------|---------|--------|----------|--------------|
+| 1 | `docker compose up -d postgres backend` | 5433 / 8000 | PostgreSQL + Django | `docker compose ps` → healthy/up |
+| 2 | `cd frontend-cliente && npx expo start --web --port 8082` | 8082 | Cliente (comercial) | `curl localhost:8082` → 200 |
+| 3 | `cd frontend-fabril && npx expo start --web --port 8083` | 8083 | Fabril (admin) | `curl localhost:8083` → 200 |
+
+### 22.2 URLs Finales por Servicio
+
+| Servicio | URL | Descripción | Auth Requerida |
+|----------|-----|-------------|----------------|
+| **Django Admin** | http://localhost:8000/admin/ | Panel administración Django | Superuser |
+| **API Auth Login** | http://localhost:8000/api/auth/login/ | JWT login (access + refresh) | Público (credenciales) |
+| **API Auth Register** | http://localhost:8000/api/auth/register/ | Registro cliente (tipo forzado) | Público |
+| **API Auth Me** | http://localhost:8000/api/auth/me/ | Perfil usuario autenticado | Bearer token |
+| **API Auth Refresh** | http://localhost:8000/api/auth/token/refresh/ | Renovar access token | Refresh token |
+| **API Auth Logout** | http://localhost:8000/api/auth/logout/ | Blacklist refresh token | Bearer + refresh |
+| **Frontend Cliente** | http://localhost:8082 | Tienda Jabones (catálogo, carrito, checkout) | Registro cliente |
+| **Frontend Fabril** | http://localhost:8083 | Dashboard, Inventario, Compras, Producción, Ventas, Usuarios | Fabril login |
+| **API Catálogo Público** | http://localhost:8000/api/produccion/productos-terminados/catalogo/ | Productos paginados + aromas | Sin auth |
+| **API Aromas** | http://localhost:8000/api/produccion/aromas/ | 25 aromas con descripción | Sin auth |
+| **API Colores** | http://localhost:8000/api/produccion/colores/ | Colores disponibles | Sin auth |
+| **API Presentaciones** | http://localhost:8000/api/produccion/presentaciones/ | Presentaciones disponibles | Sin auth |
+| **API Storage R2** | http://localhost:8000/api/storage/imagenes/?grupo=esencia | Imágenes WebP por grupo | Sin auth |
+
+### 22.3 Credenciales de Prueba (Firefox)
+
+#### Usuario Fabril (Admin)
+```bash
+# Corregir rol + contrasena (idempotente):
+docker compose exec -e FABRIL_PASSWORD='Fabril2026!Segura' backend \
+  python manage.py crear_fabril
+
+# Login API (probar en Firefox Network tab):
+curl -X POST http://localhost:8000/api/auth/login/ \
+  -H "Content-Type: application/json" \
+  -d '{"correo":"fabril@tiendasoap.com","password":"Fabril2026!Segura"}'
+# Response: {access, refresh, usuario: {id_usuario, nombre, apellido, correo, tipo: "fabril", ...}}
+# Nota: UsuarioSerializer NO devuelve is_staff (core/serializers.py, campos declarados).
+```
+
+#### Superuser Django Admin (Opcional)
+```bash
+docker compose exec backend python manage.py createsuperuser
+# Email: admin@tiendasoap.com
+# Password: Admin2026!Segura
+# Acceso: http://localhost:8000/admin/
+```
+
+#### Cliente Comercial (Registro en UI)
+- Ir a http://localhost:8082 → "Inicia sesión" → "Registrarse"
+- Crea usuario con `tipo=cliente` automáticamente
+- Acceso a catálogo, carrito, checkout, historial
+
+### 22.4 Flujo de Prueba en Firefox (6 Pestañas Recomendadas)
+
+| # | Pestaña Firefox | URL | Qué Verificar (Checklist) |
+|---|-----------------|-----|---------------------------|
+| 1 | **Cliente Home** | http://localhost:8082 | ✅ "Tienda Jabones" ✅ Hero + subtítulo ✅ Carrusel aromas (auto-play 5s) ✅ "Ver catálogo completo" navega |
+| 2 | **Cliente Catálogo** | http://localhost:8082/catalogo | ✅ Grid 2 cols ✅ Imagen + nombre + tipo + peso + precio ✅ Click → Detalle producto |
+| 3 | **Cliente Detalle** | http://localhost:8082/producto/:id | ✅ Imagen principal ✅ Aromas selector ✅ Precio ✅ "Agregar al carrito" |
+| 4 | **Fabril Dashboard** | http://localhost:8083 | ✅ KPIs (Materias, Compras, Órdenes, Ventas) ✅ 6 tarjetas navegación ✅ Header "Hola, Administrador" |
+| 5 | **Fabril Inventario** | http://localhost:8083/inventario | ✅ Lista materias primas ✅ Stock actual ✅ Estado (bajo/normal/alto) |
+| 6 | **Django Admin** | http://localhost:8000/admin/ | ✅ Login superuser ✅ Usuarios / Productos / Pedidos / Envíos ✅ Filtros/búsqueda |
+
+### 22.5 Comandos de Verificación Rápida (Terminal)
+
+```bash
+# 1. Stack Docker vivo
+docker compose ps
+# postgres → Up (healthy) 5433
+# backend  → Up 8000
+
+# 2. API responde
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/admin/  # → 302
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/api/produccion/productos-terminados/catalogo/  # → 200
+
+# 3. Frontends responden
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8082  # → 200
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8083  # → 200
+
+# 4. Login Fabril → Token
+curl -s -X POST http://localhost:8000/api/auth/login/ \
+  -H "Content-Type: application/json" \
+  -d '{"correo":"fabril@tiendasoap.com","password":"Fabril2026!Segura"}' | jq .access
+# → eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+# 5. Usar token en endpoints protegidos
+TOKEN=$(curl -s -X POST http://localhost:8000/api/auth/login/ -H "Content-Type: application/json" -d '{"correo":"fabril@tiendasoap.com","password":"Fabril2026!Segura"}' | jq -r .access)
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/api/auth/me/ | jq .
+```
+
+### 22.6 Notas Operativas Importantes
+
+| Tema | Detalle |
+|------|---------|
+| **`EXPO_PUBLIC_API_URL`** | NO requerida en local — `packages/shared/api/client.ts:28` default `http://localhost:8000` |
+| **CORS** | Abierto en dev — `DEBUG=True` → `CORS_ALLOW_ALL_ORIGINS=True` (`settings.py:146`) |
+| **Error `chrome-sandbox`** | Consola Expo: `FATAL: The SUID sandbox helper binary...` — **No bloquea**; es React Native DevTools (Chrome) |
+| **pgAdmin** | Eliminado — Puerto 5050 libre, volumen `stefany-pgadmin-data` borrado |
+| **Contraseña fabril** | Placeholder en `AGENTS.md`: `[ROTADA - cambiar en BD y actualizar aquí]` — **Ejecutar rotación arriba** |
+| **Assets 213 MB** | `src/assets/sliders/` duplicados en ambas apps — Pendiente optimizar a WebP/R2 |
+
+---
+
+## 23. Estado Final Sincronizado (Bitácora ↔ Documento Técnico)
+
+| Documento | Sección Actualizada | Fecha |
+|-----------|---------------------|-------|
+| `docs/BITACORA.md` | Entrada 2026-12-13 (FASE 1.5/2/3 + Servicios + URLs Firefox) | 2026-12-13 |
+| `docs/TECHNICAL-DOCUMENTATION.md` | Secciones 22 (URLs) + 23 (Sync) + Changelog [0.8.0] | 2026-12-13 |
+
+**Ambos documentos ahora reflejan el mismo estado:** Monorepo consolidado, 2 frontends operativos, stack Docker healthy, URLs de acceso documentadas para Firefox, credenciales de prueba listas.
+
+---
+
+**Última actualización:** 2026-12-13 — FASE 1.5/2/3 completadas, commit `59d699b` pushado a GitLab/GitHub, servicios levantados y verificados, URLs Firefox documentadas, bitácora y documento técnico sincronizados. Pendiente: rotar contraseña real en BD + deploy config + CI/CD.

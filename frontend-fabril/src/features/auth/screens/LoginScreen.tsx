@@ -8,7 +8,7 @@
 
 import React, { useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from "react-native";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "@stefany/shared";
 import { useNavegacion } from "@stefany/shared";
 import { estiloBoton } from "@stefany/shared";
 import { colores } from "@stefany/shared";

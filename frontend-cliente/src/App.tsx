@@ -1,7 +1,6 @@
 import React from "react";
 import { StatusBar, SafeAreaView } from "react-native";
-import { ThemeProvider } from "@stefany/shared";
-import { ProveedorAuth } from "./features/auth";
+import { ThemeProvider, ProveedorAuth } from "@stefany/shared";
 import { ProveedorNavegacion } from "./navegacion/ContextoNavegacion";
 import { AppRoutes } from "./navegacion/AppRoutes";
 

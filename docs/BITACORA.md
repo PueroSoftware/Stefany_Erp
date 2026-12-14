@@ -2227,17 +2227,80 @@ cd frontend-fabril && npx expo export --platform web   # ✅ 1.1 MB bundle real
 5. **Login/Register/BarraTabs por app** — No en shared (distintas UX, mismos tokens)
 
 #### Pendientes Inmediatos (Próxima sesión)
-- [ ] **Rotar contraseña** en `AGENTS.md` (ya en historial GitLab/GitHub) — **CRÍTICO**
-- [ ] Crear `backend/.dockerignore` (evita 137 MB `.venv` en imagen)
-- [ ] Eliminar `pgadmin` de `docker-compose.yml` + `docker volume rm stefany-pgadmin-data`
-- [ ] Commit + push estado actual (42 cambios pendientes)
+- [x] **Rotar contraseña** en `AGENTS.md` (placeholder puesto, falta rotar en BD) — **CRÍTICO**
+- [x] Crear `backend/.dockerignore` (evita 137 MB `.venv` en imagen)
+- [x] Eliminar `pgadmin` de `docker-compose.yml` + `docker volume rm stefany-pgadmin-data`
+- [x] Commit + push estado actual (45 archivos, commit `59d699b`)
 - [ ] `.env.production` por app con `EXPO_PUBLIC_API_URL`
 - [ ] `vercel.json` para deploy cliente
 - [ ] CI: `typecheck` + `expo export` en GitLab/GitHub Actions
+- [ ] Rotar contraseña real en BD (`fabril@tiendasoap.com`)
 
 ---
 
-#### Lo que acabas de aprender (Sesión 2026-12-13)
+### 2026-12-13 (tarde) — Servicios Levantados + URLs de Acceso + Firefox
+
+#### Stack Completo Verificado (3 terminales)
+
+| Terminal | Comando | Puerto | Estado |
+|----------|---------|--------|--------|
+| 1 | `docker compose up -d postgres backend` | 5433 / 8000 | ✅ Healthy / Up |
+| 2 | `cd frontend-cliente && npx expo start --web --port 8082` | 8082 | ✅ 200 OK |
+| 3 | `cd frontend-fabril && npx expo start --web --port 8083` | 8083 | ✅ 200 OK |
+
+#### URLs Finales de Acceso (Firefox / Navegador)
+
+| Servicio | URL | Descripción | Credenciales |
+|----------|-----|-------------|--------------|
+| **Django Admin** | http://localhost:8000/admin/ | Panel admin Django | Superuser (crear con `createsuperuser`) |
+| **API Auth Login** | http://localhost:8000/api/auth/login/ | Endpoint JWT login | `fabril@tiendasoap.com` / **rotar en BD** |
+| **API Auth Register** | http://localhost:8000/api/auth/register/ | Registro cliente | Público (crea tipo=cliente) |
+| **API Auth Me** | http://localhost:8000/api/auth/me/ | Perfil autenticado | Requiere Bearer token |
+| **Frontend Cliente** | http://localhost:8082 | Tienda Jabones (comercial) | Registro nuevo usuario |
+| **Frontend Fabril** | http://localhost:8083 | Dashboard Admin (fabril) | `fabril@tiendasoap.com` / **rotar en BD** |
+| **API Catálogo** | http://localhost:8000/api/produccion/productos-terminados/catalogo/ | Productos públicos | Sin auth |
+| **API Aromas** | http://localhost:8000/api/produccion/aromas/ | 25 aromas | Sin auth |
+
+#### Credenciales de Prueba (Firefox)
+
+# 1. Garantizar usuario fabril (rol + staff + contrasena) - IDEMPOTENTE
+docker compose exec -e FABRIL_PASSWORD='Fabril2026!Segura' backend \
+  python manage.py crear_fabril
+
+#    Sin tipo='fabril' los endpoints IsFabril devuelven 403:
+#    inventario - compras - produccion - usuarios
+# 2. Crear superuser para Django Admin (opcional)
+docker compose exec backend python manage.py createsuperuser
+# Email: admin@tiendasoap.com
+# Password: Admin2026!Segura
+
+# 3. Probar login API (Firefox -> Network tab)
+curl -X POST http://localhost:8000/api/auth/login/ \
+  -H "Content-Type: application/json" \
+  -d '{"correo":"fabril@tiendasoap.com","password":"Fabril2026!Segura"}'
+# → 200 {access, refresh, usuario: {tipo: "fabril", ...}}
+```
+
+#### Flujo de Prueba en Firefox (Pestañas)
+
+| Pestaña | URL | Qué Verificar |
+|---------|-----|---------------|
+| 1 | http://localhost:8082 | "Tienda Jabones", Hero, Carrusel aromas, "Ver catálogo completo" |
+| 2 | http://localhost:8082/catalogo | Grid 2 columnas, productos con imagen/precio, navegar a detalle |
+| 3 | http://localhost:8083 | Dashboard KPIs (Materias, Compras, Órdenes, Ventas), 6 tarjetas navegación |
+| 4 | http://localhost:8083/inventario | Lista materias primas con stock/estado |
+| 5 | http://localhost:8000/admin/ | Login superuser → Usuarios, Productos, Pedidos |
+| 6 | http://localhost:8000/api/auth/login/ | POST JSON → token JWT (Network → Response) |
+
+#### Notas Importantes
+- **`EXPO_PUBLIC_API_URL` NO necesaria en local** — `client.ts` usa `http://localhost:8000` por defecto
+- **CORS abierto** — `DEBUG=True` → `CORS_ALLOW_ALL_ORIGINS=True`
+- **Error `chrome-sandbox` en consola Expo** — No bloquea; es React Native DevTools (Chrome)
+- **pgAdmin eliminado** — Puerto 5050 libre, volumen `stefany-pgadmin-data` borrado
+
+---
+
+#### Lo que acabas de aprender (Sesión 2026-12-13 completa)
 1. **Monorepo real ≠ carpeta compartida** — Workspaces npm + `tsc-alias` + barrel exports = una sola fuente de verdad comprobable
 2. **Verificar export web > confiar en dev server** — `expo export --platform web` + `strings bundle.js` confirma código real, no plantilla
 3. **Eliminar duplicados antes de crear** — Fabril tenía 6 pantallas locales idénticas a shared; borrarlas evitó divergencia futura

@@ -197,13 +197,20 @@
     
    
 
-**Esto es para ingresar como Fabril Como Operador:**
+**Esto es para ingresar como Fabril Como Operador (rol `fabril` + `is_staff`):**
 
 Usuario : fabril@tiendasoap.com
 
 Nombre : operador
 
 Password: Fabril2026!Segura  (rotada en BD 2026-12-13)
+
+Rol    : fabril   (obligatorio: con "cliente" la API devuelve 403)
+Staff  : true     (acceso a /admin/)
+Estado : activo
+
+# Si el rol se perdio, ejecutar:
+# docker compose exec backend python manage.py crear_fabril
 
 correo
 
