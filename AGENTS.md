@@ -203,7 +203,7 @@ Usuario : fabril@tiendasoap.com
 
 Nombre : operador
 
-Password: [ROTADA - cambiar en BD y actualizar aquí]
+Password: Fabril2026!Segura  (rotada en BD 2026-12-13)
 
 correo
 
