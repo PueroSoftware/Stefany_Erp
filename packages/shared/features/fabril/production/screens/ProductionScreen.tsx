@@ -5,19 +5,21 @@
 // =====================================================================
 
 import React, { useEffect, useState } from "react";
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, Pressable } from "react-native";
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, Pressable, TextInput } from "react-native";
 import { colores } from "@/theme/colors";
 import { ScreenVariants } from "@/layout/Screen";
-import { listarOrdenesProduccion, listarProductosTerminados } from "@/features/fabril";
+import { listarOrdenesProduccion, listarProductosTerminados, actualizarPrecioProducto } from "@/features/fabril/api/fabril.api";
 import type { OrdenProduccion } from "@/types";
 import type { ProductoTerminado } from "@/types";
 import { useNavegacion } from "@/navigation/ContextoNavegacion";
+import { formatPEN, precioConIGV } from "@/utils/currency";
 
 export function ProductionScreen() {
   const { navegar } = useNavegacion();
   const [ordenes, setOrdenes] = useState<OrdenProduccion[]>([]);
   const [productos, setProductos] = useState<ProductoTerminado[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [precioEditando, setPrecioEditando] = useState<{ id: number; valor: string } | null>(null);
 
   useEffect(() => {
     Promise.all([listarOrdenesProduccion(), listarProductosTerminados()])
@@ -25,6 +27,17 @@ export function ProductionScreen() {
       .catch(() => {})
       .finally(() => setCargando(false));
   }, []);
+
+  const actualizarPrecio = async (id_producto: number, nuevoPrecio: number) => {
+    try {
+      await actualizarPrecioProducto(id_producto, nuevoPrecio);
+      setProductos(prev => prev.map(p =>
+        p.id_producto === id_producto ? { ...p, precio_venta: String(nuevoPrecio) } : p
+      ));
+    } catch (e) {
+      console.error("Error actualizando precio:", e);
+    }
+  };
 
   if (cargando) return <ActivityIndicator size="large" style={styles.centrado} color={colores.verde.sabio} />;
 
@@ -63,21 +76,43 @@ export function ProductionScreen() {
               <Text style={styles.seccion}>Productos terminados ({productos.length})</Text>
               <Pressable onPress={() => navegar("producto-form")}><Text style={styles.link}>+ Nuevo</Text></Pressable>
             </View>
-            {productos.map((p) => (
-              <Pressable key={p.id_producto} style={styles.fila} onPress={() => navegar("producto-form", { item: p, modo: "editar" })}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.nombre}>{p.nombre}</Text>
-                  <Text style={styles.detalle}>Código: {p.codigo_producto || "—"} · Stock: {p.stock_disponible} · Min: {p.stock_minimo}</Text>
-                </View>
-                <View style={{ alignItems: "flex-end", gap: 8 }}>
-                  <Text style={styles.total}>${Number(p.precio_venta).toFixed(2)}</Text>
-                  <Text style={styles.editar}>Editar precio</Text>
-                  <Pressable onPress={(e) => { e.stopPropagation(); navegar("formula", { productoId: p.id_producto, productoNombre: p.nombre }); }} style={styles.formulaBtn} activeOpacity={0.7}>
-                    <Text style={styles.formulaBtnText}>Fórmula</Text>
-                  </Pressable>
-                </View>
-              </Pressable>
-            ))}
+            {productos.map((p) => {
+              const editando = precioEditando?.id === p.id_producto;
+              return (
+                <Pressable key={p.id_producto} style={styles.fila} onPress={() => navegar("producto-form", { item: p, modo: "editar" })}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.nombre}>{p.nombre}</Text>
+                    <Text style={styles.detalle}>Código: {p.codigo_producto || "—"} · Stock: {p.stock_disponible} · Min: {p.stock_minimo}</Text>
+                  </View>
+                  <View style={{ alignItems: "flex-end", gap: 8 }}>
+                    {editando ? (
+                      <TextInput
+                        style={styles.precioInput}
+                        value={precioEditando?.valor || ""}
+                        onChangeText={v => setPrecioEditando({ id: p.id_producto, valor: v })}
+                        onBlur={() => {
+                          const nuevo = parseFloat(precioEditando?.valor || "0");
+                          if (!isNaN(nuevo) && nuevo >= 0) {
+                            actualizarPrecio(p.id_producto, nuevo);
+                          }
+                          setPrecioEditando(null);
+                        }}
+                        keyboardType="numeric"
+                        autoFocus
+                      />
+                    ) : (
+                      <Text style={styles.total}>{formatPEN(precioConIGV(Number(p.precio_venta)))}</Text>
+                    )}
+                    <Pressable onPress={() => setPrecioEditando({ id: p.id_producto, valor: String(p.precio_venta) })} activeOpacity={0.7}>
+                      <Text style={styles.editar}>Editar precio</Text>
+                    </Pressable>
+                    <Pressable onPress={(e) => { e.stopPropagation(); navegar("formula", { productoId: p.id_producto, productoNombre: p.nombre }); }} style={styles.formulaBtn} activeOpacity={0.7}>
+                      <Text style={styles.formulaBtnText}>Fórmula</Text>
+                    </Pressable>
+                  </View>
+                </Pressable>
+              );
+            })}
             <View style={styles.noteBox}>
               <Text style={styles.noteTitle}>Fórmula (qué es)</Text>
               <Text style={styles.noteText}>La fórmula define los insumos y cantidades por unidad de producto. Se usa al registrar producción para descontar stock automáticamente. Entra a “Fórmulas” desde el submenú Producción.</Text>
@@ -104,6 +139,7 @@ const styles = StyleSheet.create({
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: colores.verde.menta },
   badgeTexto: { fontSize: 11, fontWeight: "700", color: colores.verde.sabio },
   total: { fontSize: 15, fontWeight: "700", color: colores.verde.sabio },
+  precioInput: { borderWidth: 1, borderColor: colores.borde, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 6, fontSize: 14, color: colores.texto.oscuro, width: 90, textAlign: "right" },
   editar: { fontSize: 11, color: "#43524E", marginTop: 2, fontWeight: "600" },
   formulaBtn: { backgroundColor: "#E8F5E9", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: "#43A047" },
   formulaBtnText: { fontSize: 11, fontWeight: "700", color: "#2E7D32" },

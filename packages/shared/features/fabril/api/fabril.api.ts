@@ -58,6 +58,11 @@ export async function listarOrdenesProduccion(): Promise<OrdenProduccion[]> {
   return extraerResultados(data);
 }
 
+export async function actualizarPrecioProducto(id_producto: number, precio_venta: number): Promise<ProductoTerminado> {
+  const { data } = await api.patch(`/produccion/productos-terminados/${id_producto}/`, { precio_venta });
+  return data;
+}
+
 // ---- VENTAS --------------------------------------------------------------
 
 export async function listarVentas(): Promise<Venta[]> {

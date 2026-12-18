@@ -20,9 +20,17 @@ from .models import (
 
 
 class ProductoTerminadoSerializer(serializers.ModelSerializer):
+    precio_venta_con_igv = serializers.SerializerMethodField(read_only=True)
+
     class Meta:
         model = ProductoTerminado
         fields = "__all__"
+
+    def get_precio_venta_con_igv(self, obj):
+        """Devuelve precio_venta con IGV 18% aplicado (calculado al mostrar)."""
+        if obj.precio_venta is None:
+            return None
+        return round(obj.precio_venta * Decimal("1.18"), 2)
 
 
 class ProductoAromaSerializer(serializers.ModelSerializer):

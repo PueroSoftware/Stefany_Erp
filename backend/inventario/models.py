@@ -58,12 +58,27 @@ class MateriaPrima(models.Model):
     observaciones = models.TextField()
     fecha_creacion = models.DateField(auto_now_add=True)
     activo = models.BooleanField(default=True)
+    # Factor de conversión a gramos para descuentos consistentes:
+    # kg=1000, gr=1, lt=1000 (para ml), ml=1, unidad=1
+    factor_conversion_a_gramos = models.PositiveIntegerField(default=1)
 
     class Meta:
         db_table = "materia_prima"
 
     def __str__(self):
         return self.nombre
+
+    def save(self, *args, **kwargs):
+        # Auto-calcular factor de conversión según unidad_medida
+        factores = {
+            "kg": 1000,
+            "gr": 1,
+            "lt": 1000,
+            "ml": 1,
+            "unidad": 1,
+        }
+        self.factor_conversion_a_gramos = factores.get(self.unidad_medida, 1)
+        super().save(*args, **kwargs)
 
 
 class StockMateriaPrima(models.Model):

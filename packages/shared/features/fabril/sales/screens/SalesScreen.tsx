@@ -9,7 +9,7 @@ import React, { useEffect, useState } from "react";
 import { View, Text, FlatList, StyleSheet, ActivityIndicator } from "react-native";
 import { colores } from "@/theme/colors";
 import { Screen, ScreenVariants } from "@/layout/Screen";
-import { listarVentas } from "@/features/fabril";
+import { listarVentas } from "@/features/fabril/api/fabril.api";
 import type { Venta } from "@/types";
 
 export function SalesScreen() {
@@ -36,7 +36,7 @@ export function SalesScreen() {
         ListHeaderComponent={
           <>
             <Text style={styles.titulo}>Ventas</Text>
-            <Text style={styles.subtitulo}>{ventas.length} ventas — Total ${total.toFixed(2)}</Text>
+            <Text style={styles.subtitulo}>{ventas.length} ventas — Total S/${total.toFixed(2)}</Text>
           </>
         }
         ListEmptyComponent={<Text style={styles.vacio}>No hay ventas registradas</Text>}
@@ -46,7 +46,7 @@ export function SalesScreen() {
               <Text style={styles.nombre}>Venta #{item.id_venta}</Text>
               <Text style={styles.detalle}>{item.fecha_venta} — {item.tipo_venta} — {item.vendedor || "Sin vendedor"}</Text>
             </View>
-            <Text style={styles.total}>${Number(item.total_venta).toFixed(2)}</Text>
+            <Text style={styles.total}>S/${Number(item.total_venta).toFixed(2)}</Text>
           </View>
         )}
       />
