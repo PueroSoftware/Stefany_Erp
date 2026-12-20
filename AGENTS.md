@@ -215,3 +215,23 @@ Estado : activo
 correo
 
 [fabril@tiendasoap.com](mailto:fabril@tiendasoap.com)
+
+---
+
+## Convención de Memoria del Proyecto (`BITACORA.md` vs `TECHNICAL-DOCUMENTATION.md`)
+
+Para mantener limpia la documentación en `docs/` y evitar duplicar información:
+
+1. **`docs/BITACORA.md` (Diario cronológico de trabajo)**
+   - **Propósito:** Registrar qué se hizo en cada sesión por fecha (`### YYYY-MM-DD — Título`).
+   - **Qué va aquí:** Resumen breve de cambios realizados, archivos creados/modificados, comandos de verificación ejecutados y lista de **pendientes** abiertos.
+   - **Qué NO va aquí:** Especificaciones extensas de arquitectura, esquemas completos de API o tablas de rutas repetidas.
+
+2. **`docs/TECHNICAL-DOCUMENTATION.md` (Fuente técnica de verdad)**
+   - **Propósito:** Explicar **cómo funciona el sistema vigente** (arquitectura, estructura de carpetas, endpoints REST, ENUMs/modelos, flujos transaccionales, navegación, configuración de monorepo/Metro/TypeScript y changelog técnico por versión `## [1.2.x]`).
+   - **Qué va aquí:** Contratos Backend ↔ Frontend, decisiones de arquitectura, estado del roadmap general y configuración del toolchain.
+   - **Qué NO va aquí:** Notas diarias de sesión ni listas de pendientes repetidas dentro de cada versión del changelog.
+
+3. **Regla práctica de Monorepo (`@stefany/shared`)**
+   - `frontend-fabril/metro.config.js` y `frontend-cliente/metro.config.js` resuelven `@stefany/shared` desde `packages/shared/index.ts` para *Fast Refresh* en tiempo real durante `expo start`.
+   - Siempre que cambien tipos o contratos compartidos, ejecutar `npm run build:shared` (raíz) y `npx tsc --noEmit` en `frontend-fabril` y `frontend-cliente` para mantener sincronizado `packages/shared/dist/`.

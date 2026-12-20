@@ -17,7 +17,21 @@ export type NombrePantalla =
   | "catalogo" | "detalleProducto" | "carrito" | "checkout" | "confirmacion" | "historial" | "perfil"
   | "pago" | "entrega"
   | "dashboard"
-  | "inventario" | "compras" | "produccion" | "ventas" | "usuarios";
+  | "inventario" | "compras" | "produccion" | "ventas" | "usuarios"
+  // Maestros (Catálogos base)
+  | "categorias" | "aromas" | "presentaciones" | "colores"
+  // Maestros - Formulario
+  | "categorias-form" | "aromas-form" | "presentaciones-form" | "colores-form"
+  // Inventario
+  | "inventario-form" | "stock-lotes" | "movimientos" | "mermas"
+  // Compras
+  | "proveedor-form" | "registrar-compra" | "detalle-compra"
+  // Producción
+  | "producto-form" | "formula" | "registrar-produccion" | "detalle-orden" | "mermas-produccion" | "seguimiento"
+  // Usuarios
+  | "usuario-form" | "lista-clientes"
+  // Ventas / POS
+  | "login-pos" | "pos" | "pos-checkout" | "pedidos" | "detalle-pedido" | "recibo" | "pagos" | "envios";
 
 export type ParametrosPantalla = Record<string, unknown>;
 

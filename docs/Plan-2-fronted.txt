@@ -45,3 +45,35 @@ Aceptación: docs coinciden con el repositorio; sin "pendientes" ya hechos.
 -  Navbar: JS a js/scripts.js, backdrop-filter, aria-expanded.  
 4. Orden recomendado y decisiones  
 Dependencias: 1.5 → 2 → 3 → 4; 5 en paralelo (backend); 6/7/8 al final.  
+**Orden l�gico siguiente (Frontend / Fabril):**
+Prioridad	M�dulo	Pantallas	Por qu�
+**1**	**Maestros**	Categor�as (lista+form), Aromas (lista+form), Presentaciones (lista+form), Colores (lista+form)	Simples CRUD, base para Inventario/Producci�n; wireframes en `xml-designer` y `xml-RN`
+**2**	**Inventario**	MateriaPrimaForm (crear/editar), Stock/lotes, Movimientos, Mermas	Extiende `InventoryScreen` ya hecha
+**3**	**Compras**	ProveedorForm, RegistrarCompra (form principal), DetalleCompra	Flujo transaccional clave
+**4**	**Producci�n**	ProductoTerminadoForm (con imagen), F�rmula, RegistrarProducci�n, DetalleOrden, Mermas, Seguimiento	M�dulo m�s complejo
+**5**	**Ventas/POS**	Login POS (SVG `Pos-wireframe-Login.svg`), Pedidos, DetallePedido, POS, POSCheckout, Recibo, Pagos, Env�os	Requiere dise�o POS aparte
+**6**	**Usuarios**	UsuarioForm, Lista clientes	Completa admin
+
+
+*********************************************************************************************************
+
+
+PRIMERO PAQUE QUE LA PANTALLAS ENCAJEN BIEN TENGO QUE REDUCIR EL TAMANIO A 50% DESDE EL BROWSER 
+NO HAY SCROLL NORTE-SUR.
+- LA PESTAÑA INVENTARIO ESTA VACIA Y PARECE UNA SIMPLE lista ABRA QUE VERLA CON INFORMACION
+- COMPRAS, QUE DEBERIA SER Insumos Prod PARA NO TENER CONFUSION CON OTRAS RUBROS.
+- PRODUCCION EN LA PARTE DE Productos terminados DEBO PODER CAMBIAR EL PRECIO FACILMENTE *EXPLICAME LA PESTAÑA FORMULA.
+-VENTAS ESTA VACIA EXPLICA SU FUNCIONAMIENTO.
+EXPLICA LA PESTAÑA MAESTRO Y PERFIL. 
+
+
+
+
+
+
+PASARELA DE PAGO 
+
+desde una web sin pasar por una pasarela de pagos peruana. Por eso, el lenguaje importa menos que elegir la pasarela correcta que exponga webhooks limpios:
+• Culqi: Muy popular en Perú; soporta pagos con Yape (mediante código de aprobación o QR) y tarjetas, con SDKs oficiales para Node.js y Python.
+• Niubiz / Izipay: Soportan Yape y Plin mediante QR interoperable en sus checkouts o APIs de pago.
+• Mercado Pago Perú: Permite cobrar con Yape y tarjetas con integración sencilla vía REST API y webhooks.

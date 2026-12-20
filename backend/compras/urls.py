@@ -6,6 +6,7 @@ from .views import (
     DetalleCompraViewSet,
     RegistrarCompraView,
 )
+from .reportes import ComprasReporteView
 
 router = DefaultRouter()
 router.register("proveedores", ProveedorViewSet)
@@ -14,4 +15,5 @@ router.register("detalles-compra", DetalleCompraViewSet)
 
 urlpatterns = router.urls + [
     path("sp/registrar-compra/", RegistrarCompraView.as_view(), name="sp_registrar_compra"),
+    path("reportes/compras/", ComprasReporteView.as_view(), name="reportes_compras"),
 ]

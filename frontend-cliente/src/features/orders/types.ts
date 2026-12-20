@@ -2,7 +2,8 @@
 // Tipos del dominio Órdenes/Pagos/Entregas — Single Source of Truth.
 // Alineado con backend: Pago (declaración cliente), Envio (fabril), Pedido (historial).
 
-export type MetodoPago = "efectivo" | "transferencia" | "tarjeta";
+// Valores sin tilde sincronizados con choices de backend/ventas/models.py
+export type MetodoPago = "efectivo" | "transferencia" | "tarjeta" | "paypal" | "datafono";
 
 /** Payload para declarar pago (POST /ventas/pagos/) */
 export interface PagoPayload {

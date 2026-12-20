@@ -1528,18 +1528,59 @@ npm run lint              # ESLint 9 flat config: 0 errors (8 warnings pre-exist
 
 > Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) + [SemVer](https://semver.org/lang/es/)
 
-## [0.9.2] - 2026-12-17 — Simplificación Fases Producción + Fix navegación Fórmulas
+## [1.2.0] - 2026-12-19 — Frontend-cliente: Modal Producto único + catálogo (Figma Page-Principal)
+
+### Agregado — Frontend Cliente (`frontend-cliente`)
+- **`features/catalog/components/ModalProducto.tsx`**: modal único de selección de aromas (frame Figma `12:895`). Props `visible/producto/onCerrar`; regla `requeridos = cantidad × aromas_por_unidad`; validación y `agregarItem` al store Zustand; sin navegación/Alert.
+- **`features/catalog/context/ContextoModalProducto.tsx`**: `ProveedorModalProducto` + `useModalProducto()`; monta un solo modal para toda la app.
+- **`features/catalog/components/TarjetaProducto.tsx`**: tarjeta reutilizable (imagen, nombre, tipo/peso, precio) que abre el modal vía contexto.
+- **`features/catalog/hooks/useCatalogo.ts`**: hook de fetch paginado `GET /produccion/productos-terminados/catalogo/` (`productos/loading/error/hasMore/cargarMas/recargar`).
+
+### Cambiado — Frontend Cliente
+- **`src/App.tsx`**: envuelve rutas con `ProveedorModalProducto`.
+- **`features/catalog/screens/CatalogScreen.tsx`**: usa `useCatalogo` + `TarjetaProducto`; elimina navegación a `detalleProducto`, `Alert` y estilos de tarjeta duplicados; error inline.
+- **`features/catalog/index.ts`**: exporta modal, provider, hook, tarjeta.
+
+### Cambiado — Backend (seed)
+- **`produccion/management/commands/seed_productos.py`**: `aromas_por_unidad` kits corregido (KIT-ANI=3, KIT-HUE=4, KIT-PIE=4). Seed ejecutado (idempotente).
+
+### Pendiente
+- `HomeScreen` portada Figma `12:2`, `HeaderTienda` hamburguesa global, retiro de `BarraTabs`/`ProductDetailScreen`/ruta `detalleProducto`, y persistencia backend de `aromas_seleccionados`.
+
+## [0.9.3] - 2026-12-18 — Moneda S/ PEN, edición inline de precios, conversión kg↔gr
 
 ### Cambiado — Frontend Fabril (packages/shared)
-- **`production/types.ts`**: `FASES_PRODUCCION` reducido de 6 a 3 fases operativas. Eliminadas Cocción (3), Enfriado (4), Corte (5). Mantenidas: Preparación (1), Mezclado (2), Empaque (reordenado a 3). Impacta directamente el flujo "Manual por fases" de `RegistrarProduccionScreen`.
-- **`production/screens/ProductionScreen.tsx`**: Agregado botón **"Fórmula"** junto a cada producto en la lista de "Productos terminados". Navega a `formula` pasando `productoId` + `productoNombre` (parámetros que `FormulaScreen` requiere para cargar contexto).
+- **`production/screens/ProductionScreen.tsx`**: Cambiado `$` a `S/` en todos los precios. Agregado edición inline de precios (tocar "Editar precio" → input → guardar al backend vía PATCH). Agregado `precioConIGV()` para mostrar precio con IGV 18%.
+- **`dashboard/screens/DashboardScreen.tsx`**: Cambiado `$` a `S/` en `money()` y `moneyCompact()`.
+- **`pos/screens/POSScreen.tsx`**: Cambiado `$` a `S/` en tarjetas de productos, tabla del carrito y total.
+- **`pos/screens/PedidosScreen.tsx`**: Cambiado `$` a `S/` en columna Total.
+- **`pos/screens/ReciboScreen.tsx`**: Cambiado `$` a `S/` en subtotal, total, vuelto.
+- **`pos/screens/PagosScreen.tsx`**: Cambiado `$` a `S/` en columna Monto.
+- **`pos/screens/POSCheckoutScreen.tsx`**: Cambiado `$` a `S/` en subtotal, total, vuelto.
+- **`pos/screens/DetallePedidoScreen.tsx`**: Cambiado `$` a `S/` en precio unitario, subtotal, monto, IVA, descuento, total.
+- **`purchases/screens/PurchasesScreen.tsx`**: Cambiado `$` a `S/` en total.
+- **`purchases/screens/RegistrarCompraScreen.tsx`**: Cambiado `$` a `S/` en precio unitario, subtotal, total.
+- **`purchases/screens/DetalleCompraScreen.tsx`**: Cambiado `$` a `S/` en precio unitario, subtotal, IVA, descuento, total.
+- **`production/screens/RegistrarProduccionScreen.tsx`**: Cambiado `$` a `S/` en subtotal de insumo.
+- **`production/screens/DetalleOrdenScreen.tsx`**: Cambiado `$` a `S/` en costo total.
+- **`sales/screens/SalesScreen.tsx`**: Cambiado `$` a `S/` en total.
 
-### Corregido — Frontend Fabril (frontend-fabril)
-- **`navegacion/BarraTabs.tsx`**: Quitado `{ nombre: "formula", etiqueta: "Fórmulas" }` del submenú Producción. La pantalla `FormulaScreen` exige `productoId`/`productoNombre`; navegar desde el tab sin contexto dejaba la pantalla sin datos. Accceso a fórmulas ahora se hace desde la lista de productos (botón "Fórmula"). `esProduccion` actualizado en consecuencia.
+### Agregado — Frontend Fabril (packages/shared)
+- **`utils/currency.ts`** (nuevo): `formatPEN()`, `precioConIGV()`, `parsePEN()`, `IGV_PORCENTAJE = 0.18`, `MONEDA_PEN`.
+- **`inventory/screens/MateriaPrimaFormScreen.tsx`**: `unidad_medida` cambió de `text` a `select` (kg, gr, lt, ml, unidad). Agregado display de factor de conversión (ej: "1 kg = 1000 gramos").
+- **`inventory/types.ts`**: `MATERIA_PRIMA_CAMPOS` actualizado con opciones de unidad de medida.
+
+### Cambiado — Backend (Django)
+- **`inventario/models.py`**: Agregado campo `factor_conversion_a_gramos` en `MateriaPrima` con auto-cálculo en `save()` según `unidad_medida` (kg=1000, gr=1, lt=1000, ml=1, unidad=1).
+- **`produccion/serializers.py`**: Agregado `precio_venta_con_igv` (SerializerMethodField, read_only) que calcula `precio_venta * 1.18`.
+
+### Corregido — Frontend Fabril
+- **`inventory/screens/InventoryScreen.tsx`**: Fix ciclo de importación (importar directo de `@/features/fabril/api/fabril.api` en lugar de `@/features/fabril`).
+- **`maestros/components/MaestroRow.tsx`**: `marginLeft` en `actionsCell` de 12 → 32 para separar badge "Activo" de botones de acción.
 
 ### Verificación
 - `npx tsc --noEmit` (packages/shared + frontend-fabril + frontend-cliente): 0 errores.
-- Git: commit `1bba374` + push sincronizado a `github` (GitHub) y `origin` (GitLab).
+- Git: commit `01fc483` + push sincronizado a `github` (GitHub) y `origin` (GitLab).
 
 ---
 

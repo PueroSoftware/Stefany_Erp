@@ -4,7 +4,7 @@
 // Patrón Composite de POO: compone primitivas de RN en una abstracción de alto nivel.
 
 import React from "react";
-import { SafeAreaView, StatusBar, StyleSheet, Platform, View } from "react-native";
+import { SafeAreaView, StatusBar, StyleSheet, Platform, View, StyleProp, ViewStyle } from "react-native";
 import { Container, ContainerProps } from "./Container";
 import { colores } from "../theme/colors";
 import { useTema } from "../theme/ThemeProvider";
@@ -71,6 +71,7 @@ export const Screen: React.FC<ScreenProps> = ({
     onMount?.();
   }, [onMount]);
 
+  const containerStyle = StyleSheet.flatten([styles.containerFlex, style]);
   const content = (
     <Container
       maxWidth={maxWidth}
@@ -78,7 +79,7 @@ export const Screen: React.FC<ScreenProps> = ({
       paddingHorizontalTablet={paddingHorizontalTablet}
       paddingHorizontalDesktop={paddingHorizontalDesktop}
       fullBleed={fullBleed}
-      style={style}
+      style={containerStyle}
       testID={testID}
     >
       {children}
@@ -87,12 +88,12 @@ export const Screen: React.FC<ScreenProps> = ({
 
   const withSafeArea = useSafeArea ? (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: bgColor }]}>
-      {content}
+      <View style={styles.contentWrap}>{content}</View>
       {floatingContent}
     </SafeAreaView>
   ) : (
     <View style={[styles.safeArea, { backgroundColor: bgColor }]}>
-      {content}
+      <View style={styles.contentWrap}>{content}</View>
       {floatingContent}
     </View>
   );
@@ -114,6 +115,14 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     // Background se aplica via style prop para soportar tema dinámico
+  },
+  contentWrap: {
+    flex: 1,
+    minHeight: 0,
+  },
+  containerFlex: {
+    flex: 1,
+    minHeight: 0,
   },
 });
 

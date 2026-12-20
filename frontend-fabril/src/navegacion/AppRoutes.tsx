@@ -12,10 +12,16 @@ import { RegisterScreen } from "../features/auth/screens/RegisterScreen";
 // ── Pantallas FABRIL ────────────────────────────────────────────────────────
 import { DashboardScreen } from "@stefany/shared";
 import { InventoryScreen } from "@stefany/shared";
+import { MateriaPrimaFormScreen, StockLotesScreen, MovimientosScreen, MermasScreen } from "@stefany/shared";
 import { PurchasesScreen } from "@stefany/shared";
+import { ProveedorFormScreen, RegistrarCompraScreen, DetalleCompraScreen } from "@stefany/shared";
 import { ProductionScreen } from "@stefany/shared";
+import { ProductoTerminadoFormScreen, FormulaScreen, RegistrarProduccionScreen, DetalleOrdenScreen, MermasProduccionScreen, SeguimientoScreen } from "@stefany/shared";
 import { SalesScreen } from "@stefany/shared";
 import { UsersScreen } from "@stefany/shared";
+import { UsuarioFormScreen, ListaClientesScreen } from "@stefany/shared";
+import { LoginPOSScreen, PedidosScreen, DetallePedidoScreen, POSScreen, POSCheckoutScreen, ReciboScreen, PagosScreen, EnviosScreen } from "@stefany/shared";
+import { MaestroListWrapper, MaestroFormWrapper } from "@stefany/shared";
 
 // ── Pantallas compartidas ───────────────────────────────────────────────────
 import { ProfileScreen } from "@stefany/shared";
@@ -24,11 +30,45 @@ import { ProfileScreen } from "@stefany/shared";
 const PANTALLAS_FABRIL: Partial<Record<NombrePantalla, React.ComponentType>> = {
   dashboard: DashboardScreen,
   inventario: InventoryScreen,
+  'inventario-form': MateriaPrimaFormScreen,
+  'stock-lotes': StockLotesScreen,
+  movimientos: MovimientosScreen,
+  mermas: MermasScreen,
   compras: PurchasesScreen,
+  'proveedor-form': ProveedorFormScreen,
+  'registrar-compra': RegistrarCompraScreen,
+  'detalle-compra': DetalleCompraScreen,
   produccion: ProductionScreen,
+  'producto-form': ProductoTerminadoFormScreen,
+  formula: FormulaScreen,
+  'registrar-produccion': RegistrarProduccionScreen,
+  'detalle-orden': DetalleOrdenScreen,
+  'mermas-produccion': MermasProduccionScreen,
+  seguimiento: SeguimientoScreen,
   ventas: SalesScreen,
   usuarios: UsersScreen,
+  'usuario-form': UsuarioFormScreen,
+  'lista-clientes': ListaClientesScreen,
+  // Ventas / POS
+  'login-pos': LoginPOSScreen,
+  pos: POSScreen,
+  'pos-checkout': POSCheckoutScreen,
+  pedidos: PedidosScreen,
+  'detalle-pedido': DetallePedidoScreen,
+  recibo: ReciboScreen,
+  pagos: PagosScreen,
+  envios: EnviosScreen,
   perfil: ProfileScreen,
+  // Maestros (Catálogos base) - Lista (wrappers resuelven config por ruta)
+  categorias: MaestroListWrapper,
+  aromas: MaestroListWrapper,
+  presentaciones: MaestroListWrapper,
+  colores: MaestroListWrapper,
+  // Maestros - Formulario (crear/editar)
+  'categorias-form': MaestroFormWrapper,
+  'aromas-form': MaestroFormWrapper,
+  'presentaciones-form': MaestroFormWrapper,
+  'colores-form': MaestroFormWrapper,
 };
 
 // Cliente vacío (no se usa en esta app)
@@ -54,7 +94,31 @@ export function AppRoutes() {
   // Fabril siempre usa mapa fabril
   const mapa = PANTALLAS_FABRIL;
   const PantallaActual = mapa[pantalla] ?? DashboardScreen;
-  const raices = ["dashboard", "inventario", "compras", "produccion", "ventas", "usuarios", "perfil"];
+  const raices = [
+    "dashboard",
+    "inventario",
+    "compras",
+    "produccion",
+    "ventas",
+    "usuarios",
+    "perfil",
+    "categorias",
+    "aromas",
+    "presentaciones",
+    "colores",
+    "movimientos",
+    "mermas",
+    "registrar-compra",
+    "registrar-produccion",
+    "producto-form",
+    "formula",
+    "login-pos",
+    "pos",
+    "pedidos",
+    "pagos",
+    "envios",
+    "lista-clientes",
+  ];
   const esRaiz = raices.includes(pantalla);
 
   return (

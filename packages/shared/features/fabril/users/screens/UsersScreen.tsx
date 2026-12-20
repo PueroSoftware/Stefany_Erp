@@ -9,7 +9,7 @@ import React, { useEffect, useState } from "react";
 import { View, Text, FlatList, StyleSheet, ActivityIndicator } from "react-native";
 import { colores } from "@/theme/colors";
 import { Screen, ScreenVariants } from "@/layout/Screen";
-import { listarUsuarios } from "@/features/fabril";
+import { listarUsuarios } from "@/features/fabril/api/fabril.api";
 import type { Usuario } from "@/types";
 
 export function UsersScreen() {

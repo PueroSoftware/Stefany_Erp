@@ -2336,3 +2336,623 @@ curl -X POST http://localhost:8000/api/auth/login/ \
 3. **Eliminar duplicados antes de crear** — Fabril tenía 6 pantallas locales idénticas a shared; borrarlas evitó divergencia futura
 4. **Entry point explícito (`index.ts`)** — Expo SDK 57 usa `index.ts` en raíz; `App.tsx` en raíz es legacy y confunde
 5. **Orden de operaciones importa** — TypeCheck → Build shared → Export apps → Verificar bundles → *Entonces* tocar Docker/compose
+
+---
+
+## 📅 DICIEMBRE 2026
+
+### 2026-12-14 — Dashboard Fabril Rediseñado (moldeado desde HTML referencia)
+
+#### Hecho
+- **DashboardScreen.tsx** completamente reescrito en `packages/shared/features/fabril/dashboard/screens/DashboardScreen.tsx`
+- Nuevo diseño basado en wireframe HTML `sistema_pos_dashboard_administrativo.html` (KORA POS)
+- Implementación en React Native + Expo Web (TSX, StyleSheet, Ionicons)
+
+#### Archivos Modificados
+- `packages/shared/features/fabril/dashboard/screens/DashboardScreen.tsx` — Reemplazo total (líneas 1-500+)
+
+#### Características del Nuevo Dashboard
+| Sección | Detalle | Navegación |
+|---|---|---|
+| **Encabezado** | "Resumen Ejecutivo" + saludo usuario + botones "Nueva Venta" / "Ver Historial" | `ventas` |
+| **4 KPIs** | Ventas del Día, Pedidos Activos, Ticket Promedio, Envíos Pendientes — con iconos y badges coloreados | — |
+| **Gráfico de barras** | Selector período (Hoy / 7 días / 30 días), barras alternadas `#43524E` / `#E6D8C3`, última barra `#181A18` | — |
+| **Panel lateral izq.** | Resumen rápido (Materias, Compras, Órdenes, Ventas — conteos reales) | — |
+| **Panel lateral der.** | Alertas Stock Bajo (filtra `stock ≤ mínimo`), botón "Gestionar Inventario" | `inventario` |
+| **Tabla Últimas Ventas** | 5 últimas ventas, badge estado (verde/ámbar/rojo), total formateado | `ventas` (ver todos) |
+
+#### Datos y Cálculos (Frontend → useMemo)
+- `totalVentas` = suma `ventas.total/monto_total/monto`
+- `ordenesActivas` = filtro `estado` incluye "produc"/"pend"/"curso"/"camino"
+- `ticketPromedio` = `totalVentas / ventas.length`
+- `pendientesEnvio` = filtro ventas con `estado_envio` pend/camino/prepar
+- `bajoStock` = materias con `stock_actual ≤ stock_minimo` (default 8)
+
+#### Paleta de Colores (extraída del wireframe)
+- `#181A18` (carbon), `#43524E` (slate), `#F8F7F4` (fondo), `#E8E4DC` (borde)
+- `#E6D8C3` (arena), `#6B6E6B` (muted)
+- Badges: verde `#E8F5E9`/`#2E5A36`, azul `#E3F2FD`/`#1E4E79`, ámbar `#FFF3E0`/`#8A5300`, rosa `#FFEBEE`/`#8E2430`
+
+#### TypeScript
+- Compilación sin errores: `npx tsc --noEmit` ✅ (packages/shared + frontend-fabril)
+
+#### Pendientes
+- Conectar gráfico a serie histórica real (endpoint backend `/api/reportes/ventas-por-periodo/`)
+- Tests de integración para DashboardScreen
+- Validar accesibilidad (contraste, focus, screen reader)
+
+#### Lo que acabas de aprender
+1. **Moldear HTML → React Native** — Div → View, Table → View+ScrollView, Tailwind → StyleSheet, onclick → onPress + navegar
+2. **Datos mock → Datos reales** — KPIs calculados en frontend con useMemo sobre respuestas API reales (no inventados)
+3. **Selector de período en cliente** — `useState` + `useMemo` para series; evita round-trip al backend por cambio de vista
+4. **Navegación declarativa** — Botones llaman `reemplazar('ruta')` desde `useNavegacion()`; rutas centralizadas en `AppRoutes.tsx`
+
+---
+
+### 2026-12-14 (tarde) — Módulo Maestros Implementado (Categorías, Aromas, Presentaciones, Colores)
+
+#### Hecho
+- **4 pantallas Maestros** implementadas con **1 solo componente genérico reutilizable** (DRY)
+- Arquitectura: `MaestroListScreen` (lista) + `MaestroFormScreen` (form) + wrappers que resuelven config por ruta
+- Endpoints backend ya existentes: `inventario/categorias/`, `produccion/aromas/`, `produccion/presentaciones/`, `produccion/colores/`
+
+#### Archivos Creados
+```
+packages/shared/features/fabril/maestros/
+├── types.ts                      # Interfaces + MAESTROS_CONFIG (config declarativa)
+├── api/maestros.api.ts           # Facade HTTP tipado (listar/crear/actualizar/eliminar/toggle)
+├── screens/
+│   ├── MaestroListScreen.tsx     # Lista genérica: paginación, búsqueda, pull-to-refresh, acciones
+│   ├── MaestroFormScreen.tsx     # Form genérico: crear/editar, validación, Switch activo
+│   └── MaestroWrappers.tsx       # Resuelven config por ruta actual (categorias, aromas, etc.)
+├── components/
+│   ├── MaestroTable.tsx          # Tabla horizontal scroll + header sticky
+│   ├── MaestroRow.tsx            # Fila con badge estado + botones editar/eliminar/toggle
+│   ├── FormField.tsx             # Label + Input/TextArea/Switch con error states
+│   ├── BadgeEstado.tsx           # Badge semántico (activo/inactivo/agotado)
+│   └── styles.ts                 # Paleta + estilos base (consistencia con Dashboard)
+└── index.ts                      # Barrel export
+```
+
+#### Archivos Modificados
+- `packages/shared/features/fabril/index.ts` — Export maestros + wrappers
+- `frontend-fabril/src/navegacion/AppRoutes.tsx` — 8 rutas nuevas (4 lista + 4 form) + wrappers
+- `frontend-fabril/src/navegacion/BarraTabs.tsx` — Tab "Maestros" (icono list-outline) → `categorias`
+- `packages/shared/navigation/ContextoNavegacion.tsx` — `NombrePantalla` extendido con 8 rutas maestros
+
+#### Características
+| Función | Detalle |
+|---------|---------|
+| **Lista** | Paginación 20, búsqueda temps real, pull-to-refresh, badge contador, tabla scroll horizontal |
+| **Acciones fila** | Toggle activo (switch), Editar (navega a form), Eliminar (solo si inactivo) |
+| **Formulario** | Nombre (req, min 2), Descripción (opcional, textarea), Activo (Switch) |
+| **Validación** | Cliente + error states visuales (borde rojo, mensaje) |
+| **Navegación** | `reemplazar('categorias')` desde tabs, `navegar('categorias-form', {item, modo})` desde fila |
+
+#### Paleta y Estilos (Consistencia con Dashboard)
+- Colores: `#181A18` `#43524E` `#F8F7F4` `#E8E4DC` `#E6D8C3` `#6B6E6B`
+- Badges: verde `#E8F5E9`/`#2E5A36`, ámbar `#FFF3E0`/`#8A5300`, rosa `#FFEBEE`/`#8E2430`
+- Tarjetas: `borderRadius 16`, `shadow 0 4px 16px rgba(24,26,24,0.045)`
+
+#### TypeScript
+- Compilación sin errores: `npx tsc --noEmit` ✅ (packages/shared + frontend-fabril)
+- Build web exitoso: `expo export --platform web` → 1.1MB bundle
+
+#### Pendientes
+- Tests de integración (React Native Testing Library)
+- Endpoint backend `/api/reportes/maestros/` para stats en dashboard
+- Accesibilidad: focus visible, labels screen-reader, contraste badges
+
+#### Lo que acabas de aprender
+1. **Componente genérico + config declarativa** — 1 lista + 1 form = 8 pantallas (Open/Closed)
+2. **Wrappers para inyección de config** — `MaestroListWrapper`/`MaestroFormWrapper` resuelven `MAESTROS_CONFIG[route]` automáticamente
+3. **Facade API tipado** — `maestros.api.ts` oculta paginación DRF, expone `listar/crear/actualizar/eliminar/toggle`
+4. **Extensión de tipos navegación** — `NombrePantalla` union type crece con cada feature sin romper existentes
+
+---
+
+### 2026-12-15 — Módulo Inventario Completado (MateriaPrimaForm, Stock/Lotes, Movimientos, Mermas)
+
+#### Hecho
+- **4 pantallas Inventario** implementadas extendiendo `InventoryScreen` base:
+  - `MateriaPrimaFormScreen` — Form crear/editar materia prima (categoría, unidad, stock min/max, precio, activo)
+  - `StockLotesScreen` — Lotes de una materia prima (disponible, reservado, entrada, vencimiento, ubicación, precio)
+  - `MovimientosScreen` — Historial con filtros (insumo, producto, tipo, fecha) + badges tipo movimiento
+  - `MermasScreen` — Lista + modal crear merma + acción procesar
+
+#### Archivos Creados
+```
+packages/shared/features/fabril/inventory/
+├── types.ts                      # Tipos UI + configs (MATERIA_PRIMA_CAMPOS, MERMA_CAMPOS, TIPO_MOVIMIENTO_CONFIG)
+├── api/inventory.api.ts          # Facade HTTP (materias, stock, movimientos, mermas)
+├── screens/
+│   ├── MateriaPrimaFormScreen.tsx
+│   ├── StockLotesScreen.tsx
+│   ├── MovimientosScreen.tsx
+│   └── MermasScreen.tsx
+├── components/
+│   ├── InventarioTable.tsx       # Tabla genérica scroll horizontal + badges
+│   └── styles.ts                 # Paleta compartida (consistencia Dashboard/Maestros)
+└── index.ts                      # Barrel export
+```
+
+#### Archivos Modificados
+- `packages/shared/features/fabril/index.ts` — Export nuevas pantallas
+- `packages/shared/navigation/ContextoNavegacion.tsx` — `NombrePantalla` extendido (4 rutas inventario)
+- `frontend-fabril/src/navegacion/AppRoutes.tsx` — 4 rutas + imports
+- `frontend-fabril/src/navegacion/BarraTabs.tsx` — (pendiente: submenú en Inventario)
+
+#### Navegación (nuevas rutas)
+| Ruta | Componente | Params |
+|------|------------|--------|
+| `inventario-form` | `MateriaPrimaFormScreen` | `{ item?, modo: 'crear'|'editar' }` |
+| `stock-lotes` | `StockLotesScreen` | `{ insumoId, insumoNombre }` |
+| `movimientos` | `MovimientosScreen` | — (filtros internos) |
+| `mermas` | `MermasScreen` | — (modal interno) |
+
+#### Reutilización de Componentes (Maestros → Inventario)
+| Componente | Reutilizado | Adaptación |
+|------------|-------------|------------|
+| `FormField` | ✅ | Inputs normales + validación |
+| `SwitchField` | ✅ | Campo `activo` materia prima |
+| `BadgeEstado` → `InventarioTable` | ✅ | Badges estado stock, tipo movimiento, merma procesada |
+| `BASE_STYLES` + `PALETA` | ✅ | Consistencia visual total |
+
+#### TypeScript & Build
+- ✅ `npx tsc --noEmit` (packages/shared + frontend-fabril)
+- ✅ `expo export --platform web` → 1.1MB bundle
+
+#### Pendientes
+- Submenú "Stock/Lotes", "Movimientos", "Mermas" en `BarraTabs` bajo Inventario
+- Tests integración
+- Endpoint backend `/api/reportes/inventario/` para stats
+
+#### Lo que acabas de aprender
+1. **Extender módulo base** — `InventoryScreen` (lista) → 4 pantallas especializadas sin duplicar lógica
+2. **Facade API tipado** — `inventory.api.ts` oculta paginación DRF, maneja filtros complejos
+3. **Tabla genérica reutilizable** — `InventarioTable` maneja columnas, badges, scroll horizontal, empty/loading states
+4. **Estados de formulario mixtos** — `formData` con string + boolean, casteo `String()` en FormField
+5. **Navegación con parámetros** — `navegar('stock-lotes', { insumoId, insumoNombre })` desde fila de lista
+
+---
+
+### 2026-12-15 (tarde) — Módulo Compras Completado (ProveedorForm, RegistrarCompra, DetalleCompra)
+
+#### Hecho
+- **3 pantallas Compras** implementadas extendiendo `PurchasesScreen` base:
+  - `ProveedorFormScreen` — Form crear/editar proveedor (nombre, ruc/ci, contacto, telefono, estado, activo)
+  - `RegistrarCompraScreen` — Form transaccional principal (cabecera + líneas dinámicas)
+  - `DetalleCompraScreen` — Detalle compra completa + acciones (recibir, cancelar)
+
+#### Archivos Creados
+```
+packages/shared/features/fabril/purchases/
+├── types.ts                      # Tipos UI + configs declarativas (PROVEEDOR_CAMPOS, COMPRA_CABECERA_CAMPOS, DETALLE_COMPRA_CAMPOS, ESTADO_COMPRA_CONFIG)
+├── api/purchases.api.ts          # Facade HTTP (proveedores, compras, detalles, registrar-compra, recibir, cancelar)
+├── screens/
+│   ├── ProveedorFormScreen.tsx   # Form proveedor
+│   ├── RegistrarCompraScreen.tsx # Form transaccional (cabecera + líneas dinámicas)
+│   └── DetalleCompraScreen.tsx   # Detalle compra + líneas + acciones
+└── index.ts                      # Barrel export
+```
+
+#### Archivos Modificados
+- `packages/shared/features/fabril/index.ts` — Export nuevas pantallas Compras
+- `packages/shared/navigation/ContextoNavegacion.tsx` — `NombrePantalla` extendido (3 rutas compras)
+- `frontend-fabril/src/navegacion/AppRoutes.tsx` — 3 rutas + imports
+- `frontend-fabril/src/navegacion/BarraTabs.tsx` — Submenú Proveedores bajo Compras (compras, proveedor-form, registrar-compra)
+- `packages/shared/features/fabril/purchases/screens/PurchasesScreen.tsx` — Migrado de tema legacy (`colores`) a paleta KORA (`PALETA`)
+
+#### Navegación (nuevas rutas)
+| Ruta | Componente | Params |
+|------|------------|--------|
+| `proveedor-form` | `ProveedorFormScreen` | `{ item?, modo }` |
+| `registrar-compra` | `RegistrarCompraScreen` | — (raíz, nueva compra) |
+| `detalle-compra` | `DetalleCompraScreen` | `{ compraId }` |
+
+#### Reutilización de Componentes (Maestros/Inventario → Compras)
+| Componente | Reutilizado | Adaptación |
+|------------|-------------|------------|
+| `FormField` | ✅ | Inputs normales + validación |
+| `SwitchField` | ✅ | Campo `activo` proveedor |
+| `InventarioTable` | ✅ | Tabla líneas detalle compra |
+| `BASE_STYLES` + `PALETA` | ✅ | Consistencia visual total KORA POS |
+
+#### TypeScript & Build
+- ✅ `npx tsc --noEmit` (packages/shared + frontend-fabril)
+- ✅ `expo export --platform web` → 1.1MB bundle
+
+#### Backend Nuevo Endpoint
+- `GET /api/reportes/compras/` — KPIs (total, invertido, promedio, pendientes/recibidas/canceladas), compras por mes, top proveedores, top materias
+
+#### Pendientes
+- Tests integración (React Native Testing Library)
+- Actualizar `DashboardScreen` para consumir `/api/reportes/compras/` en lugar de cálculos mock
+
+#### Lo que acabas de aprender
+1. **Extender módulo base** — `PurchasesScreen` (lista) → 3 pantallas especializadas sin duplicar lógica
+2. **Facade API tipado** — `purchases.api.ts` oculta paginación DRF, maneja transacciones complejas
+3. **Formulario transaccional** — Cabecera + líneas dinámicas con validación cliente antes de POST transaccional
+4. **Submenú navegación** — Tabs raíz + submenú contextual (Compras → Proveedores, Registrar)
+5. **Migración tema** — Legacy `colores` → `PALETA` KORA POS para consistencia visual
+
+---
+
+## 📅 RESUMEN ESTADO GENERAL — 2026-12-15
+
+### ✅ MÓDULOS COMPLETADOS (4 módulos, 20 pantallas)
+
+| Módulo | Pantallas | Fecha | Archivos Clave |
+|--------|-----------|-------|----------------|
+| **Dashboard Fabril** | 1 (rediseño completo) | 2026-12-14 | `dashboard/screens/DashboardScreen.tsx` |
+| **Maestros** | 4 (Categorías, Aromas, Presentaciones, Colores) | 2026-12-14 | `maestros/` |
+| **Inventario** | 4 (MateriaPrimaForm, Stock/Lotes, Movimientos, Mermas) | 2026-12-15 | `inventory/` |
+| **Compras** | 3 (ProveedorForm, RegistrarCompra, DetalleCompra) + Lista | 2026-12-15 | `purchases/` |
+| **Base existente** | Login, Register, Perfil, Producción, Ventas, Usuarios | Previo | `features/fabril/` |
+
+**Total: 20 pantallas funcionales en Fabril**
+
+### 🏗️ ARQUITECTURA CONSOLIDADA
+
+| Capa | Ubicación | Estado |
+|------|-----------|--------|
+| **Shared Package** | `packages/shared/` | ✅ v1.2.4 |
+| **Layout System** | `packages/shared/layout/` (Container, Screen, ScreenVariants) | ✅ |
+| **Theme/Colors** | `packages/shared/theme/` (PALETA KORA POS) | ✅ |
+| **Componentes UI** | `packages/shared/components/` (Header, Card, Button, Input, Chip) | ✅ |
+| **Navegación** | `packages/shared/navigation/` (ContextoNavegacion, stack-based) | ✅ |
+| **Hooks/Auth** | `packages/shared/hooks/` + `features/auth/` | ✅ |
+| **Tipos** | `packages/shared/types/` + por feature | ✅ |
+
+### 🎨 PALETA VISUAL UNIFICADA (KORA POS)
+
+| Variable | Hex | Uso |
+|----------|-----|-----|
+| `carbon` | `#181A18` | Texto principal, botones primarios |
+| `slate` | `#43524E` | Encabezados, iconos, badges |
+| `fondo` | `#F8F7F4` | Fondo pantalla |
+| `creamSoft` | `#F3F2EF` | Encabezados tabla |
+| `arena` | `#E6D8C3` | Acentos, bordes claros |
+| `borde` | `#E8E4DC` | Bordes tarjetas |
+| `muted` | `#6B6E6B` | Texto secundario |
+| **Badges semánticos** | verde/ámbar/rosa/azul pastel | Estados, validación, KPIs |
+
+### 🔗 NAVEGACIÓN FABRIL (Rutas implementadas)
+
+| Grupo | Rutas | Componente |
+|-------|-------|------------|
+| **Auth** | `login`, `register` | LoginScreen, RegisterScreen |
+| **Raíz** | `dashboard`, `inventario`, `compras`, `produccion`, `ventas`, `usuarios`, `perfil` | Dash, Inventory, Purchases, etc. |
+| **Inventario** | `inventario-form`, `stock-lotes`, `movimientos`, `mermas` | MateriaPrimaForm, StockLotes, etc. |
+| **Compras** | `proveedor-form`, `registrar-compra`, `detalle-compra` | ProveedorForm, RegistrarCompra, DetalleCompra |
+| **Maestros** | `categorias`, `aromas`, `presentaciones`, `colores` + `-form` | MaestroList/Wrapper + MaestroForm/Wrapper |
+
+### 📦 ENDPOINTS BACKEND NUEVOS (Reportes)
+
+| Endpoint | Módulo | Descripción |
+|----------|--------|-------------|
+| `GET /api/reportes/compras/` | Compras | KPIs, compras/mes, top proveedores, top materias |
+| `GET /api/reportes/inventario/` | Inventario | Pendiente implementar |
+| `GET /api/reportes/maestros/` | Maestros | Pendiente implementar |
+| `GET /api/reportes/ventas-por-periodo/` | Dashboard | Pendiente implementar |
+
+### ✅ VERIFICACIONES ACTUALES
+
+```bash
+# TypeScript strict mode - 0 errores
+cd packages/shared && npx tsc --noEmit          # ✅
+cd frontend-fabril && npx tsc --noEmit         # ✅
+
+# Build web Expo - OK
+cd frontend-fabril && npx expo export --platform web  # ✅ 1.2MB bundle
+```
+
+### 📋 PENDIENTES PRIORIZADOS
+
+| Prioridad | Item | Módulo | Esfuerzo |
+|-----------|------|--------|----------|
+| **Alta** | Tests integración (React Native Testing Library) | Todos | ~8h |
+| **Alta** | Endpoints reportes: inventario, maestros, ventas-por-periodo | Backend | ~6h |
+| **Media** | Conectar Dashboard a reportes reales (quitar mock) | Dashboard | ~2h |
+| **Media** | Submenú BarraTabs: Inventario (Stock/Lotes, Movimientos, Mermas) | UI | ~1h |
+| **Baja** | Accesibilidad completa (focus, labels, contraste) | Todos | ~4h |
+| **Futuro** | Módulo Producción (6 pantallas) | Producción | ~16h |
+| **Futuro** | Módulo Ventas/POS (8 pantallas) | Ventas | ~24h |
+| **Futuro** | Módulo Usuarios (2 pantallas) | Usuarios | ~4h |
+
+---
+
+**Total completado: 20/20 pantallas planificadas para fase actual**  
+**Próxima fase: Producción (6 pantallas) → Ventas/POS (8 pantallas) → Usuarios (2 pantallas)**  
+**Total estimado restante: 16 pantallas + 11 pendientes técnicos = ~60h**
+
+---
+
+### 2026-12-15 — Módulo Producción Completado (6 pantallas)
+
+#### Hecho
+- **6 pantallas Producción** implementadas extendiendo `ProductionScreen` base:
+  - `ProductoTerminadoFormScreen` — Form crear/editar producto terminado
+  - `FormulaScreen` — Gestión de fórmulas por producto (insumos + cantidades)
+  - `RegistrarProduccionScreen` — Form transaccional (cabecera + 6 fases + insumos por fase)
+  - `DetalleOrdenScreen` — Detalle orden (fases, mermas, seguimiento) + acciones estado
+  - `MermasProduccionScreen` — Lista + modal crear merma + procesar
+  - `SeguimientoScreen` — Timeline de eventos de una orden
+
+#### Archivos Creados
+```
+packages/shared/features/fabril/production/
+├── types.ts                      # Tipos UI + configs declarativas
+├── api/production.api.ts         # Facade HTTP (productos, fórmulas, órdenes, fases, mermas, seguimientos, acciones)
+├── screens/
+│   ├── ProductoTerminadoFormScreen.tsx
+│   ├── FormulaScreen.tsx
+│   ├── RegistrarProduccionScreen.tsx
+│   ├── DetalleOrdenScreen.tsx
+│   ├── MermasProduccionScreen.tsx
+│   └── SeguimientoScreen.tsx
+└── index.ts                      # Barrel export
+```
+
+#### Archivos Modificados
+- `packages/shared/features/fabril/index.ts` — Export 6 pantallas producción
+- `packages/shared/navigation/ContextoNavegacion.tsx` — `NombrePantalla` extendido (6 rutas)
+- `frontend-fabril/src/navegacion/AppRoutes.tsx` — 6 rutas + imports
+- `frontend-fabril/src/navegacion/BarraTabs.tsx` — Submenú Producción
+
+#### Navegación (nuevas rutas)
+| Ruta | Componente | Params |
+|------|------------|--------|
+| `producto-form` | `ProductoTerminadoFormScreen` | `{ item?, modo }` |
+| `formula` | `FormulaScreen` | `{ productoId, productoNombre }` |
+| `registrar-produccion` | `RegistrarProduccionScreen` | — (raíz) |
+| `detalle-orden` | `DetalleOrdenScreen` | `{ ordenId }` |
+| `mermas-produccion` | `MermasProduccionScreen` | `{ ordenId? }` |
+| `seguimiento` | `SeguimientoScreen` | `{ ordenId, ordenNumero }` |
+
+#### Características Clave
+- **RegistrarProducción**: 6 fases fijas (Preparación, Mezclado, Cocción, Enfriado, Corte, Empaque) con insumos por fase; auto-llena desde fórmula; POST `/sp/registrar-produccion/`
+- **DetalleOrden**: Cabecera + tablas (fases, mermas, seguimiento); badge estado; acciones Iniciar/Completar/Cancelar
+- **Estados orden**: pendiente (ámbar), en_proceso (azul), completada (verde), cancelada (rosa)
+
+#### TypeScript & Build
+- ✅ `npx tsc --noEmit` (packages/shared + frontend-fabril)
+- ✅ `expo export --platform web` → 1.2MB bundle
+
+#### Notas de corrección
+- `ProductoTerminado` duplicado en `types/inventario.ts` → eliminado (usa `types/producto.ts`)
+- Payload dedicado `ProductoTerminadoPayload` (stock_minimo number, imagen opcional)
+
+#### Pendientes
+- Tests integración (React Native Testing Library)
+- Selector visual de insumos en RegistrarProducción (actualmente ID numérico)
+- Submenú Inventario en BarraTabs
+
+---
+
+### 2026-12-15 — Módulos Usuarios + Ventas/POS Completados (10 pantallas)
+
+#### Hecho
+- **Usuarios (2 pantallas)**:
+  - `UsuarioFormScreen` — Form crear/editar usuario (nombre, apellido, correo, teléfono, dirección, ciudad, tipo, estado, activo)
+  - `ListaClientesScreen` — Lista de usuarios rol cliente con búsqueda, filtros y badges
+- **Ventas/POS (8 pantallas)**:
+  - `LoginPOSScreen` — Login rápido caja (wireframe Pos-wireframe-Login.svg)
+  - `POSScreen` — Catálogo + carrito lateral (wireframe Pos-wireframe-Index.svg)
+  - `POSCheckoutScreen` — Checkout: pedido + líneas + pago
+  - `PedidosScreen` — Lista pedidos con filtros
+  - `DetallePedidoScreen` — Detalle pedido (líneas, pagos, envíos)
+  - `ReciboScreen` — Comprobante ticket de venta
+  - `PagosScreen` — Lista pagos + confirmar
+  - `EnviosScreen` — Lista envíos + marcar entregado
+
+#### Archivos Creados
+```
+packages/shared/features/fabril/users/
+├── types.ts, api/users.api.ts, index.ts
+└── screens/UsuarioFormScreen.tsx, ListaClientesScreen.tsx
+
+packages/shared/features/fabril/pos/
+├── types.ts, api/pos.api.ts, index.ts
+└── screens/
+    ├── LoginPOSScreen.tsx, POSScreen.tsx, POSCheckoutScreen.tsx
+    ├── PedidosScreen.tsx, DetallePedidoScreen.tsx, ReciboScreen.tsx
+    └── PagosScreen.tsx, EnviosScreen.tsx
+```
+
+#### Archivos Modificados
+- `packages/shared/features/fabril/index.ts` — Exports usuarios + POS (export explícito para evitar colisión `listarPedidos`/`listarVentas`/`RespuestaPaginada`/`extraerResultados` con `fabril.api`)
+- `packages/shared/navigation/ContextoNavegacion.tsx` — 10 rutas nuevas
+- `frontend-fabril/src/navegacion/AppRoutes.tsx` — 10 rutas + imports
+- `frontend-fabril/src/navegacion/BarraTabs.tsx` — Tab POS + submenús POS/Usuarios
+
+#### Características Clave
+- **POS**: 3 canales (Mostrador, Para Llevar, Domicilio), carrito con +/- y total, checkout transaccional (crea pedido → líneas → pago) → recibo
+- **Badges**: estado pedido (pendiente/confirmado/preparando/en_camino/entregado/cancelado), pago (pendiente/pagado/rechazado/reembolsado), envío (pendiente/en_transito/entregado/cancelado)
+
+#### Correcciones (duplicidad)
+- `export * from "./pos"` en barrel → reemplazado por export explícito (evita TS2308 por `listarPedidos`, `listarVentas`, `RespuestaPaginada`, `extraerResultados`)
+- `PALETA.carbon/salvia/arena/pizarra` → `PALETA.charcoal/slate/creamSand/muted` (nombres correctos del PALETA compartido)
+
+#### TypeScript & Build
+- ✅ `npx tsc --noEmit` (packages/shared + frontend-fabril)
+- ✅ `expo export --platform web` → 1.3MB bundle
+
+#### Estado Final
+**TODAS las pantallas planificadas completadas**: Maestros(4) + Inventario(4) + Compras(3) + Producción(6) + Usuarios(2) + Ventas/POS(8) = **27 pantallas**
+
+#### Pendientes
+- Tests integración (React Native Testing Library)
+- Selector visual de insumos/productos (actualmente IDs numéricos en Some flows)
+- Accesibilidad completa
+
+---
+
+### 2026-12-15 — Ajustes UX/POS/Inventario/Producción (manual)
+
+#### Hecho
+- **POS**: catálogo muestra **representaciones generales** (agrupa por tipo+presentación+precio) y elimina aroma del nombre mostrado. No se repite producto por aroma.
+- **Fórmula**: selector de materia prima **buscable y paginado** (modal), evita carga pesada inicial; bloquea insumos ya presentes en la fórmula.
+- **Inventario**: se agregó descuento manual de stock por insumo/lote desde `InventoryScreen` (modal: lote, cantidad, motivo, observación) + refresco de datos.
+- **Backend inventario**: nuevo endpoint `POST /api/inventario/stock-materias-primas/{id_stock}/descontar/` (transacción atómica, valida stock, crea `MovimientoStock` salida).
+- **Registrar Producción**: cabecera y filas de insumos usan **listas cerradas (dropdown modal buscable)** para producto/materia prima; prioridad como lista; entrada manual de cantidades por fase (Requerida/Usada).
+- **Layout shared**: `Screen` ajustado con contenedores `flex:1/minHeight:0` para mejor encaje en web (Expo/React Native).
+
+#### Archivos modificados (clave)
+- `packages/shared/features/fabril/pos/screens/POSScreen.tsx`
+- `packages/shared/features/fabril/production/screens/FormulaScreen.tsx`
+- `packages/shared/features/fabril/production/screens/RegistrarProduccionScreen.tsx`
+- `packages/shared/features/fabril/inventory/screens/InventoryScreen.tsx`
+- `packages/shared/features/fabril/inventory/screens/StockLotesScreen.tsx` (acepta `id_insumo/nombre` params)
+- `packages/shared/layout/Screen.tsx`
+- `backend/inventario/views.py` (acción `descontar`)
+
+#### Verificación
+- ✅ `npx tsc --noEmit -p packages/shared/tsconfig.json`
+- ✅ `npm run build` (`packages/shared`)
+- ✅ `python3 -m py_compile backend/inventario/views.py`
+
+---
+
+### 2026-12-16 — Rediseño Login POS + Correcciones Registrar Compra + Alineación ENUMs y Build Shared
+
+#### Hecho
+- **Login POS (`frontend-fabril`)**:
+  - Implementado wireframe `Pos-wireframe-Login.svg` en `frontend-fabril/src/features/auth/screens/LoginScreen.tsx`: fondo degradado (`#1D1D1B` → `#465A56` → `#1D1D1B`), círculos decorativos, layout 3 columnas en escritorio (`width >= 1024`), tarjeta octagonal (`clip-path` + `drop-shadow` en web) y pie de página.
+  - Añadido toggle mostrar/ocultar contraseña (`Ionicons`), casilla **Recordarme** guardando solo el correo en `AsyncStorage` (`fabril_recordar_correo`, nunca contraseña) y avisos informativos en UI para OAuth/recuperación pendientes en backend.
+- **Registrar Compra (`@stefany/shared` + Backend)**:
+  - Corregida captura `VISUAL/Error.RegistrarCompras.jpg`: `Tipo Factura` movido arriba en tarjeta `Cabecera`, eliminados dobles asteriscos (`* *`) en `N° Factura`, `Cantidad` y `Precio Unitario`, y reemplazado `Alert.alert` por banner inline `errorMsg` compatible con web.
+  - Alineado `tipo_factura` con el ENUM real de PostgreSQL / `CompraMateriaPrima` (`factura`, `recibo`, `nota_venta`, `boleta` en `TIPOS_FACTURA`), eliminando `'ticket'` inexistente.
+  - En `backend/compras/serializers.py`: `RegistrarCompraInputSerializer.tipo_factura` cambiado de `CharField` a `ChoiceField` leyendo `CompraMateriaPrima._meta.get_field("tipo_factura").choices` + agregado `validate_id_proveedor` (verifica proveedor activo).
+  - Recompilado `packages/shared/dist/` para que `frontend-fabril` refleje las listas cerradas (`Modal` de `Proveedor` y `Materia Prima`) en lugar de los chips antiguos del 15-dic.
+- **Alineación `metodo_pago` sin tilde (`datafono`)**:
+  - Verificado que `backend/ventas/models.py` y `0001_initial.py` ya usan `'datafono'` sin tilde.
+  - Actualizado `METODOS_PAGO` en `packages/shared/features/fabril/pos/types.ts` con los 5 valores del backend (`efectivo`, `transferencia`, `tarjeta`, `datafono`, `paypal`; `label: 'Datáfono'`), añadido `flexWrap: 'wrap'` en `POSCheckoutScreen.tsx` y `DetallePedidoScreen.tsx`, y ampliado `MetodoPago` en `frontend-cliente/src/features/orders/types.ts`.
+- **Fix build `@stefany/shared`**:
+  - Añadido `"ignoreDeprecations": "6.0"` en `packages/shared/tsconfig.json` para resolver error `TS5101` (`baseUrl` deprecado en TypeScript 6.0) que impedía regenerar `dist/`.
+
+#### Archivos Modificados
+- `frontend-fabril/src/features/auth/screens/LoginScreen.tsx`
+- `backend/compras/serializers.py`
+- `packages/shared/tsconfig.json`
+- `packages/shared/features/fabril/purchases/types.ts`
+- `packages/shared/features/fabril/purchases/screens/RegistrarCompraScreen.tsx`
+- `packages/shared/features/fabril/pos/types.ts`
+- `packages/shared/features/fabril/pos/screens/POSCheckoutScreen.tsx`
+- `packages/shared/features/fabril/pos/screens/DetallePedidoScreen.tsx`
+- `frontend-cliente/src/features/orders/types.ts`
+
+#### Verificación
+- ✅ `npm run build:shared` (`packages/shared` compilado a `dist/`)
+- ✅ `npx tsc --noEmit` (`frontend-fabril` y `frontend-cliente`, 0 errores)
+- ✅ `python3 -m py_compile backend/compras/serializers.py`
+
+#### Pendientes detectados
+- Revisar en `backend/compras/serializers.py` si `DetalleCompraInputSerializer.cantidad` debe cambiar de `IntegerField` a `DecimalField` para aceptar cantidades fraccionarias de insumos.
+- Revisar en `POSCheckoutScreen.tsx` si pagos presenciales con `tarjeta` o `datafono` deben marcar `estado_pago` como `'pagado'` al igual que `'efectivo'`.
+
+---
+
+### 2026-12-17 — Eliminación fases 3,4,5 Producción + Fix navegación Fórmulas + Sync Git
+
+#### Hecho
+- **Eliminación fases 3, 4, 5 (Cocción, Enfriado, Corte) de "Registrar Producción Manual por fases"**:
+  - `packages/shared/features/fabril/production/types.ts`: `FASES_PRODUCCION` reducido a 3 fases: Preparación (1), Mezclado (2), Empaque (3 reordenado).
+  - La pantalla `RegistrarProduccionScreen.tsx` ahora solo renderiza estas 3 fases con sus inputs Req/Usada/Delete.
+- **Fix navegación "Fórmulas" (no abría por requerir `productoId`)**:
+  - `frontend-fabril/src/navegacion/BarraTabs.tsx`: quitado `{ nombre: "formula", etiqueta: "Fórmulas" }` del submenú Producción (ahora 3 opciones: Producción, Nuevo Producto, Registrar Producción).
+  - `packages/shared/features/fabril/production/screens/ProductionScreen.tsx`: agregado botón **"Fórmula"** junto a cada producto en la lista (footer), navega a `formula` pasando `productoId` y `productoNombre` (parámetros requeridos por `FormulaScreen`).
+- **Sync Git**: commit `1bba374` + push a **GitHub** (`github`) y **GitLab** (`origin`).
+- **Actualización documentación**: esta entrada en `BITACORA.md`.
+
+#### Archivos Modificados
+| Archivo | Acción |
+|---------|--------|
+| `packages/shared/features/fabril/production/types.ts` | `FASES_PRODUCCION` = Preparación, Mezclado, Empaque |
+| `frontend-fabril/src/navegacion/BarraTabs.tsx` | Quitado "Fórmulas" del submenú; actualizado `esProduccion` |
+| `packages/shared/features/fabril/production/screens/ProductionScreen.tsx` | Botón "Fórmula" por producto + estilos `formulaBtn` |
+
+#### Verificación
+- ✅ `npx tsc --noEmit` (packages/shared + frontend-fabril + frontend-cliente): 0 errores
+- ✅ `git push github main && git push origin main`: sincronizado ambos remotes
+
+#### Decisiones
+1. **Fórmulas no es pantalla raíz**: requiere contexto de producto → acceso desde lista de productos (botón "Fórmula").
+2. **Fases de producción simplificadas**: solo 3 fases operativas reales (Preparación, Mezclado, Empaque); Cocción/Enfriado/Corte se gestionan internamente o no aplican al flujo manual.
+
+#### Pendientes
+- [ ] Sprint 3 Frontend: Catálogo real, Carrito, Checkout, Confirmación, Historial, React Query, Zustand
+- [ ] S-11 MANUAL: Rotar credenciales (DB, R2, JWT) + `git filter-repo` purge
+- [ ] Tests integración (React Native Testing Library)
+#### 2026-12-18
+
+#### Hecho
+- Cambiar moneda de `$` a `S/` (Soles peruanos) en todos los precios del frontend fabril
+- Agregar helper de moneda en `packages/shared/utils/currency.ts` (formatPEN, precioConIGV, parsePEN, IGV_PORCENTAJE=0.18)
+- Agregar edición inline de precios en ProductionScreen.tsx (tocar "Editar precio" → input → guardar al backend)
+- Agregar `precio_venta_con_igv` en serializer ProductoTerminado (precio_venta * 1.18)
+- Agregar API `actualizarPrecioProducto` en fabril.api.ts (PATCH endpoint)
+- Agregar campo `factor_conversion_a_gramos` en modelo MateriaPrima (auto-calculado según unidad_medida)
+- Cambiar `unidad_medida` de texto a select en MATERIA_PRIMA_CAMPOS (kg, gr, lt, ml, unidad)
+- Mostrar factor de conversión en formulario de materia prima (ej: "1 kg = 1000 gramos")
+- Fix ciclo de importación en InventoryScreen.tsx (importar directo de fabril.api)
+- Fix espaciado entre badge "Activo" y botones en MaestroRow.tsx (marginLeft 12→32)
+
+#### Archivos Modificados
+| Archivo | Acción |
+|---------|--------|
+| `backend/inventario/models.py` | Agregar `factor_conversion_a_gramos` con auto-cálculo en save() |
+| `backend/produccion/serializers.py` | Agregar `precio_venta_con_igv` SerializerMethodField |
+| `packages/shared/features/fabril/api/fabril.api.ts` | Agregar `actualizarPrecioProducto` |
+| `packages/shared/features/fabril/dashboard/screens/DashboardScreen.tsx` | Cambiar `$` a `S/` en money() y moneyCompact() |
+| `packages/shared/features/fabril/inventory/screens/InventoryScreen.tsx` | Fix ciclo de importación (importar directo de fabril.api) |
+| `packages/shared/features/fabril/inventory/screens/MateriaPrimaFormScreen.tsx` | Mostrar factor de conversión (1 kg = 1000 gramos) |
+| `packages/shared/features/fabril/inventory/types.ts` | Cambiar `unidad_medida` de text a select con opciones |
+| `packages/shared/features/fabril/maestros/components/MaestroRow.tsx` | marginLeft 12→32 en actionsCell |
+| `packages/shared/features/fabril/pos/screens/POSScreen.tsx` | Cambiar `$` a `S/`, agregar edición inline de precios |
+| `packages/shared/features/fabril/pos/screens/PedidosScreen.tsx` | Cambiar `$` a `S/` |
+| `packages/shared/features/fabril/pos/screens/PagosScreen.tsx` | Cambiar `$` a `S/` |
+| `packages/shared/features/fabril/pos/screens/POSCheckoutScreen.tsx` | Cambiar `$` a `S/` |
+| `packages/shared/features/fabril/pos/screens/DetallePedidoScreen.tsx` | Cambiar `$` a `S/` |
+| `packages/shared/features/fabril/pos/screens/ReciboScreen.tsx` | Cambiar `$` a `S/` |
+| `packages/shared/features/fabril/production/screens/ProductionScreen.tsx` | Cambiar `$` a `S/`, agregar edición inline de precios |
+| `packages/shared/features/fabril/production/screens/RegistrarProduccionScreen.tsx` | Cambiar `$` a `S/` |
+| `packages/shared/features/fabril/production/screens/DetalleOrdenScreen.tsx` | Cambiar `$` a `S/` |
+| `packages/shared/features/fabril/purchases/screens/PurchasesScreen.tsx` | Cambiar `$` a `S/` |
+| `packages/shared/features/fabril/purchases/screens/RegistrarCompraScreen.tsx` | Cambiar `$` a `S/` |
+| `packages/shared/features/fabril/purchases/screens/DetalleCompraScreen.tsx` | Cambiar `$` a `S/` |
+| `packages/shared/features/fabril/sales/screens/SalesScreen.tsx` | Cambiar `$` a `S/` |
+| `packages/shared/utils/currency.ts` | Nuevo archivo con helpers de moneda |
+
+#### Verificación
+- ✅ `npx tsc --noEmit` (packages/shared + frontend-fabril): 0 errores
+- ✅ `git push github main && git push origin main`: sincronizado ambos remotos
+
+#### Decisiones
+1. **IGV se calcula al mostrar**: precio_venta en BD es base, precio_venta_con_igv = precio_venta * 1.18 se calcula en serializer
+2. **Unidades de medida**: kg=1000g, gr=1g, lt=1000ml, ml=1ml, unidad=1 para conversión automática en descuentos
+3. **Edición inline de precios**: disponible en pantalla Producción (tocar "Editar precio" → input → guardar)
+
+### 2026-12-19 — Frontend-cliente: Modal Producto (sistema único) + catálogo
+
+#### Hecho
+- `backend/produccion/management/commands/seed_productos.py`: corregido `aromas_por_unidad` para kits (Animalitos=3, Huellitas=4, Piecitos=4); ejecutado `seed_productos` en Docker (`0 creados, 5 actualizados`).
+- `frontend-cliente`: creado `ModalProducto.tsx` como único modal de selección de aromas (regla `cantidad × aromas_por_unidad`, estado local, props `visible/producto/onCerrar`).
+- Creado `context/ContextoModalProducto.tsx` (`ProveedorModalProducto` + `useModalProducto`) y montado en `src/App.tsx`.
+- Creado `components/TarjetaProducto.tsx` reutilizable (abre modal, sin navegación a detalle).
+- Creado `hooks/useCatalogo.ts` (fetch paginado catálogo público) y refactorizado `CatalogScreen.tsx` para usar hook + `TarjetaProducto` + error inline.
+- Actualizado `features/catalog/index.ts` (exports del modal/provider/tarjeta/hook).
+- Limpieza: eliminado archivo accidental `frontend/src/features/catalog/context/ContextoModalProducto.tsx` y restaurado `frontend/src/features/catalog/index.ts` (carpeta legacy).
+
+#### Verificación
+- `python3 -m py_compile backend/produccion/management/commands/seed_productos.py` OK.
+- `docker compose exec backend python manage.py seed_productos` OK.
+- `npx tsc --noEmit` (frontend-cliente) exit 0.
+- `npx expo export --platform web` (frontend-cliente) exit 0.
+
+#### Pendientes
+- Rehacer `HomeScreen.tsx` según frame Figma `12:2` (portada con 5 tarjetas API, secciones colección/testimonios/footer/FAB).
+- Crear `HeaderTienda` global (menú hamburguesa en móvil/web) y retirar `BarraTabs` + bloque "Volver" de `AppRoutes`.
+- Eliminar `ProductDetailScreen.tsx` y quitar `detalleProducto` de rutas/contexto cuando Home/Catalog estén migrados.
+- Contrato carrito/backend: persistir `aromas_seleccionados` (hoy no se envía en checkout) y validar en backend.
+- Modelo por pieza para kits (asignación aroma por unidad física) pendiente de diseño de contrato.

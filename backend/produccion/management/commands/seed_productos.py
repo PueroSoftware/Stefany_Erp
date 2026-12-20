@@ -43,7 +43,7 @@ PRODUCTOS = [
         "peso": "kit_animalito_75g",
         "precio_venta": "1.75",
         "stock_disponible": 20,
-        "aromas_por_unidad": 1,
+        "aromas_por_unidad": 3,
         "aromas": ["lavanda", "manzanilla", "floral", "maracuya"],
     },
     {
@@ -54,7 +54,7 @@ PRODUCTOS = [
         "peso": "kit_huellita_75g",
         "precio_venta": "1.25",
         "stock_disponible": 15,
-        "aromas_por_unidad": 1,
+        "aromas_por_unidad": 4,
         "aromas": ["coco", "avena", "aloe_vera", "romero"],
     },
     {
@@ -65,7 +65,7 @@ PRODUCTOS = [
         "peso": "kit_piecito_60gr",
         "precio_venta": "1.25",
         "stock_disponible": 15,
-        "aromas_por_unidad": 1,
+        "aromas_por_unidad": 4,
         "aromas": ["rosa", "vainilla", "floral", "cereza"],
     },
 ]

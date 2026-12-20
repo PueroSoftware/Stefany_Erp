@@ -41,8 +41,17 @@ class RegistrarCompraInputSerializer(serializers.Serializer):
     """Serializer de entrada para RegistrarCompraView - valida todo el payload."""
     id_proveedor = serializers.IntegerField()
     numero_factura = serializers.CharField(max_length=50)
-    tipo_factura = serializers.CharField(max_length=20, default="factura")
+    # ChoiceField valida contra el ENUM real de CompraMateriaPrima (factura, recibo, nota_venta, boleta)
+    tipo_factura = serializers.ChoiceField(
+        choices=CompraMateriaPrima._meta.get_field("tipo_factura").choices,
+        default="factura",
+    )
     detalles = DetalleCompraInputSerializer(many=True)
+
+    def validate_id_proveedor(self, value):
+        if not Proveedor.objects.filter(pk=value, activo=True).exists():
+            raise serializers.ValidationError("Proveedor no encontrado o inactivo.")
+        return value
 
     def validate_detalles(self, value):
         if not value:
