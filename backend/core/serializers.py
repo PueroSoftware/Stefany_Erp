@@ -74,10 +74,11 @@ class RegisterSerializer(serializers.ModelSerializer):
     class Meta:
         model = Usuario
         fields = ["nombre", "apellido", "correo", "password", "telefono", "tipo"]
-        # 'tipo' se DEVUELVE en la respuesta(el frontend lo usa para navegar),
-        # pero si el clinete lo envia en el POST, DRF lo ignora
-        # la autorizacion la decide el servidot,nunca el body de la peticoion
+        # 'tipo' se devuelve en la respuesta, pero DRF lo ignora si llega en el POST.
+        # El servidor fija siempre tipo="cliente" en create().
         read_only_fields = ("tipo",)
+        # Registro público: el teléfono es obligatorio también por API.
+        extra_kwargs = {"telefono": {"required": True}}
 
     def create(self, validated_data):
         # Validar password contra AUTH_PASSWORD_VALIDATORS de Django

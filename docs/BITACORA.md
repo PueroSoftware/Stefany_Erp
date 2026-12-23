@@ -691,6 +691,34 @@ docs/
 
 ---
 
+### 2026-12-22 — Corrección errores sintaxis HomeScreen.tsx (frontend-cliente)
+
+#### Hecho
+- **Línea 34** (`HomeScreen.tsx`): import path `from '../features/catalog'` → `from '..'`. Desde `screens/HomeScreen.tsx`, `..` resuelve a `catalog/` donde está el barrel `index.ts`. La ruta anterior (`../features/catalog`) apuntaba a `features/features/catalog` (inexistente).
+- **Línea 66** (`HomeScreen.tsx`): `<Container variant={ContainerVariants.screen}>` → `<Container>`. El componente `Container` de `@stefany/shared` no acepta prop `variant` (válidos: `children`, `maxWidth`, `paddingHorizontal`, `paddingHorizontalTablet`, `paddingHorizontalDesktop`, `fullBleed`, `style`, `testID`). `ContainerVariants.screen` es clave válida del objeto pero `Container` no la consume.
+- **Línea 88** (`HomeScreen.tsx`): `<SeccionColeccionAromas imagenes={imagenesSliderAroma} imagenDestacada={imagenSliderAroma} />` → `<SeccionColeccionAromas />`. El componente `SeccionColeccionAromas` se define como `export function SeccionColeccionAromas()` sin parámetros; es autónomo (array `AROMAS` interno + `imagenSliderAroma` importado localmente). Pasar props causa error de tipo.
+- **HeaderTienda.tsx**: se intentó reemplazar el icono `MaterialCommunityIcons` por `<Image>` con `logo.png`, pero el usuario pidió revertir ("déjalo como antes"). Archivo restaurado al estado original (icono, sin `Image`, sin estilo `logo`).
+
+#### Archivos modificados
+| Archivo | Acción |
+|---------|--------|
+| `frontend-cliente/src/features/catalog/screens/HomeScreen.tsx` | Líneas 34, 66, 88 corregidas (import path, Container sin variant, SeccionColeccionAromas sin props) |
+| `frontend-cliente/src/features/catalog/components/HeaderTienda.tsx` | Sin cambios (revertido a original) |
+
+#### Errores restantes identificados (pendiente corrección)
+- `ScreenVariants.full` — verificar que exista en `@stefany/shared` (solo `Container`, `ContainerVariants`, `colores` confirmados)
+- `useCatalogo` desestructuración: `productos, loading, error, cargarMas, hasMore, recargar` — verificar nombres reales de retorno en `hooks/useCatalogo.ts`
+- `keyExtractor ={(item) => String(item.nombre)}` — usa `nombre`; verificar si debería ser `item.id`
+- `onEndReachedThreshold={0.5}` — prop no estándar de `FlatList` (sí en `VirtualizedList`/`ScrollView`)
+- `imagenProducto({ nombre: producto.nombre })` — pasa objeto parcial; función espera `{ nombre?: string; peso?: string | null }`
+
+#### Pendientes
+- [ ] Ejecutar `npx tsc --noEmit` en `frontend-cliente` para ver errores restantes tras las 3 correcciones
+- [ ] Corregir errores restantes de `HomeScreen.tsx` (ScreenVariants, useCatalogo, keyExtractor, onEndReachedThreshold)
+- [ ] Generar estructura HTML-like del layout (header, carrusel, colección aromas, testimonios, FAB, footer) para cambios de imagen
+
+---
+
 ## 📅 2026-12-06 EN ADELANTE
 
 > Espacio para registrar trabajo futuro día a día.
@@ -2956,3 +2984,71 @@ packages/shared/features/fabril/pos/
 - Eliminar `ProductDetailScreen.tsx` y quitar `detalleProducto` de rutas/contexto cuando Home/Catalog estén migrados.
 - Contrato carrito/backend: persistir `aromas_seleccionados` (hoy no se envía en checkout) y validar en backend.
 - Modelo por pieza para kits (asignación aroma por unidad física) pendiente de diseño de contrato.
+
+### 2026-12-21 — Portada cliente: grilla, imágenes y presentación de producto
+
+#### Hecho
+- Corregido el encogimiento de `TarjetaProducto` en React Native Web: `flex: 0` reducía las tarjetas a 2 px y las imágenes a 0 px; ahora se conserva el ancho con `flexShrink: 0`.
+- Ajustadas Inicio y Catálogo para mostrar cinco tarjetas en una fila a 644 px; la portada mantiene un diseño adaptable en ventanas menores.
+- La tarjeta de jabón presenta el nombre por presentación (por ejemplo, `Jabón 100g`) y no expone el aroma como texto. `assets.ts` selecciona la imagen por coincidencia del aroma en el nombre del producto, conserva las imágenes exactas de kits y mantiene un fallback por presentación.
+- Al tocar una tarjeta, `ContextoModalProducto` abre el modal de ese producto; el modal ahora presenta su imagen junto con descripción, selección de aromas y cantidad.
+- Actualizada la documentación técnica con el flujo de catálogo y presentación modal vigente.
+
+#### Archivos
+- `frontend-cliente/src/features/catalog/assets.ts`
+- `frontend-cliente/src/features/catalog/components/TarjetaProducto.tsx`
+- `frontend-cliente/src/features/catalog/components/ModalProducto.tsx`
+- `frontend-cliente/src/features/catalog/screens/HomeScreen.tsx`
+- `frontend-cliente/src/features/catalog/screens/CatalogScreen.tsx`
+- `docs/TECHNICAL-DOCUMENTATION.md`
+- `docs/BITACORA.md`
+
+#### Verificación
+- `npm exec --workspace frontend-cliente -- tsc --noEmit` — OK.
+- `npm exec --workspace frontend-cliente -- expo export --platform web --output-dir /tmp/stefany-client-doc-check` — OK.
+- Verificación visual en navegador a 644 px: cinco tarjetas de 116 px con imágenes cargadas; Inicio y Catálogo comparten el ancho correcto.
+
+#### Pendientes
+- Reemplazar los fallbacks por fotografía exclusiva del producto cuando estén disponibles las imágenes finales aprobadas.
+- Mantener pendiente la persistencia y validación backend de `aromas_seleccionados` en checkout.
+
+### 2026-12-21 — Alineación de tokens de color con el modelo tienda_online_cat_logo.html
+
+#### Hecho
+- `packages/shared/theme/colors.ts`: reescrito en sitio (misma estructura, mismas claves) para alinearlo con `docs/tienda_online_cat_logo.html`; el HTML de referencia se conserva intacto en `docs/`.
+- Valores remapeados a la paleta M3 del modelo: `crema` → `#FBF9F6` (light-surface), `sabio` → `#2F3E3B` (primaryContainer), `menta` → `#DEE4E1` (secondaryContainer), `miel` → `#2F3E3B`, `citrico` → `#192825`, `floral` → `#5A605E`, `texto.oscuro` → `#1B1C1A`, `atenuado` → `#424846`, `claro` → `#F2F0ED`, `piePagina` → `#263331`, `iconoPiePagina` → `#B9CAC6`, `borde` → `#C2C8C5`.
+- Claves eliminadas (verificadas sin usos en el repo): `acento.cafe`, `insigniaDorada`, `cristal`.
+- Añadidas: `superficieBaja: '#F5F3F0'`, `error: '#BA1A1A'`.
+
+#### Archivos
+- `packages/shared/theme/colors.ts`
+- `docs/BITACORA.md`
+
+#### Verificación
+- Grep en `frontend-cliente` y `packages/shared`: 0 referencias a `acento.cafe`, `insigniaDorada` o `colores.cristal`.
+- `npx tsc --noEmit` en `frontend-cliente` y `frontend-fabril`: OK (0 errores).
+- `npm run build:shared`: falla por errores preexistentes en `ProductionScreen.tsx` (prop `activeOpacity` en Pressable), ajenos a este cambio.
+
+#### Pendientes
+- Corregir `ProductionScreen.tsx` (preexistente).
+- Actualizar el duplicado legacy `frontend/src/tema/colores.ts`.
+- Siguiente paso: alinear `packages/shared/theme/typography.ts` con la escala del modelo (Playfair/Poppins, tamaños, weights).
+
+### 2026-12-21 — Eliminación de `frontend/` legacy y diagnóstico de arranque
+
+#### Hecho
+- Eliminada la carpeta `frontend/` (Expo legacy, fuera de los workspaces del monorepo; frontends activos: `frontend-cliente` y `frontend-fabril`). Queda como eliminación pendiente de commit en git.
+- Verificado que no hay referencias de config/rutas al path `frontend/`.
+- Diagnosticado error al iniciar Metro: React Native DevTools aborta porque `chrome-sandbox` (caché dotslash) no es propiedad de `root` (modo 4755, dueño `josephpuero`). Es un problema de entorno, no del código; requiere `sudo chown root:root .../chrome-sandbox` o iniciar con `--no-dev-tools`.
+
+#### Archivos
+- `frontend/` (eliminado)
+- `docs/BITACORA.md`
+
+#### Verificación
+- `npx tsc --noEmit` en `frontend-cliente`: OK (0 errores).
+
+#### Pendientes
+- Hacer commit de la eliminación de `frontend/` (y revisar otras eliminaciones ya presentes en el working tree: `CarouselAromas.tsx`, `ProductDetailScreen.tsx`, `BarraTabs.tsx`).
+- Revisar por qué el grid 1x5 de productos no se visualiza en HomeScreen/CatalogScreen (reportado; sin corrección aplicada).
+- Corregir `ProductionScreen.tsx` (preexistente, bloquea `build:shared`).

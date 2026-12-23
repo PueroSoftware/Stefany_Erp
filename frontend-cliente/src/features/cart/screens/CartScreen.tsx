@@ -9,6 +9,7 @@
 import React from "react";
 import { View, Text, FlatList, StyleSheet, TouchableOpacity, Alert } from "react-native";
 import { useNavegacion } from "../../../navegacion/ContextoNavegacion";
+import { useAuth } from "../../auth";
 import { estiloBoton } from "@stefany/shared";
 import { colores } from "@stefany/shared";
 import { Screen, ScreenVariants } from "@stefany/shared";
@@ -16,6 +17,7 @@ import { useCarritoItems, useCarritoTotalItems, useCarritoTotalPrecio, useCarrit
 
 export function CartScreen() {
   const { navegar } = useNavegacion();
+  const { isAuthenticated } = useAuth();
   const items = useCarritoItems();
   const totalItems = useCarritoTotalItems();
   const totalPrecio = useCarritoTotalPrecio();
@@ -72,7 +74,10 @@ export function CartScreen() {
         <Text style={styles.totalLabel}>Total</Text>
         <Text style={styles.totalValor}>${totalPrecio().toFixed(2)}</Text>
       </View>
-      <TouchableOpacity style={[styles.boton, { backgroundColor: colores.verde.sabio }]} onPress={() => navegar("checkout")}>
+      <TouchableOpacity
+        style={[styles.boton, { backgroundColor: colores.verde.sabio }]}
+        onPress={() => (isAuthenticated ? navegar("checkout") : navegar("login", { redirect: "checkout" }))}
+      >
         <Text style={[estiloBoton, { color: colores.texto.claro }]}>Continuar al pago</Text>
       </TouchableOpacity>
     </ScreenVariants.content>

@@ -11,6 +11,7 @@ import {
   Modal,
   View,
   Text,
+  Image,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
@@ -18,6 +19,7 @@ import {
 import { colores } from "@stefany/shared";
 import type { ProductoCatalogo, ItemCarrito } from "@stefany/shared";
 import { useCarritoStore } from "../../cart";
+import { imagenProducto } from "../assets";
 
 type Props = {
   visible: boolean;
@@ -91,7 +93,14 @@ export function ModalProducto({ visible, producto, onCerrar }: Props) {
           </TouchableOpacity>
 
           <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-            {/* Cabecera */}
+            <View style={styles.marcoImagen}>
+              <Image
+                source={imagenProducto(producto)}
+                style={styles.imagenProducto}
+                resizeMode="contain"
+                accessibilityLabel={`Imagen de ${producto.nombre}`}
+              />
+            </View>
             <Text style={styles.nombre}>{producto.nombre}</Text>
             <Text style={styles.descripcion}>{producto.descripcion}</Text>
             <View style={styles.chips}>
@@ -213,7 +222,7 @@ const styles = StyleSheet.create({
   backdrop: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
   sheet: {
     width: "100%",
-    maxWidth: 896,
+    maxWidth: 9999,
     maxHeight: "90%",
     backgroundColor: colores.fondo.blanco,
     borderRadius: 16,
@@ -233,6 +242,14 @@ const styles = StyleSheet.create({
   },
   botonCerrarTexto: { fontSize: 26, lineHeight: 30, color: colores.texto.atenuado },
   scroll: { paddingBottom: 24 },
+  marcoImagen: {
+    height: 180,
+    marginBottom: 14,
+    borderRadius: 12,
+    backgroundColor: colores.fondo.crema,
+    overflow: "hidden",
+  },
+  imagenProducto: { width: "100%", height: "100%" },
 
   nombre: {
     fontSize: 22,

@@ -48,11 +48,7 @@ const CARACTERISTICAS_POS = [
   "Gestión de pedidos y envíos",
 ] as const;
 
-// Proveedores sociales definidos en el wireframe.
-const PROVEEDORES_SOCIALES = [
-  { id: "google", etiqueta: "Google", icono: "logo-google" as const },
-  { id: "windows", etiqueta: "Windows", icono: "logo-windows" as const },
-] as const;
+
 
 export function LoginScreen() {
   // Estados controlados del formulario; se actualizan en cada pulsación de tecla.
@@ -314,33 +310,6 @@ export function LoginScreen() {
                   {loading ? "INGRESANDO..." : "INGRESAR"}
                 </Text>
               </TouchableOpacity>
-
-              {/* Separador "o continúa con" */}
-              <View style={styles.divisorContenedor}>
-                <View style={styles.lineaDivisor} />
-                <View style={styles.etiquetaDivisorFondo}>
-                  <Text style={styles.etiquetaDivisorTexto}>o continúa con</Text>
-                </View>
-              </View>
-
-              {/* Botones sociales */}
-              <View style={styles.filaSocial}>
-                {PROVEEDORES_SOCIALES.map((proveedor) => (
-                  <TouchableOpacity
-                    key={proveedor.id}
-                    style={styles.botonSocial}
-                    onPress={() =>
-                      mostrarAvisoProximamente(
-                        `Acceso con ${proveedor.etiqueta} estará disponible próximamente.`
-                      )
-                    }
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons name={proveedor.icono} size={15} color={PALETA.salviaOscuro} />
-                    <Text style={styles.textoBotonSocial}>{proveedor.etiqueta}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
 
               {/* Enlace a pantalla de registro */}
               <View style={styles.filaRegistro}>
@@ -670,54 +639,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
     letterSpacing: 1,
-  },
-
-  // Divisor "o continúa con"
-  divisorContenedor: {
-    position: "relative",
-    alignItems: "center",
-    justifyContent: "center",
-    marginVertical: 20,
-    height: 18,
-  },
-  lineaDivisor: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    height: 1,
-    backgroundColor: PALETA.arena,
-  },
-  etiquetaDivisorFondo: {
-    backgroundColor: PALETA.blanco,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-  },
-  etiquetaDivisorTexto: {
-    color: PALETA.pizarra,
-    fontSize: 11,
-  },
-
-  // Botones sociales
-  filaSocial: {
-    flexDirection: "row",
-    gap: 16,
-  },
-  botonSocial: {
-    flex: 1,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: PALETA.blanco,
-    borderColor: PALETA.arena,
-    borderWidth: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  textoBotonSocial: {
-    color: PALETA.salviaOscuro,
-    fontSize: 12,
-    fontWeight: "600",
   },
 
   // Registro

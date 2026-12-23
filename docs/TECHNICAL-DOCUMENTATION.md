@@ -1,9 +1,9 @@
 # Documentación Técnica Consolidada — ERP TiendaSoap
 
-> **Versión:** 0.9.0 | **Fecha:** 2026-12-05  
+> **Versión:** 1.2.9 | **Fecha:** 2026-12-21
 > **Fuente:** Consolidación de todos los docs técnicos previos (01-ARCHITECTURE, 02-DATA-MODEL, 03-API, 04-DEPLOYMENT, 05-SECURITY, 06-TESTING, 07-PAYMENTS, 08-ROADMAP, 09-FRONTEND-BLOQUE1, CHANGELOG, README, ADRs)  
-> **Estado:** ✅ Backend fabril+ventas + BD radiografiada listos para producción | Frontend Bloque 1 completado  
-> **Stack:** Django 6.0.8 + DRF 3.17 + PostgreSQL 16 (Docker) + Expo SDK 57 + React Native 0.81 + TypeScript 5.x
+> **Estado:** Monorepo con backend Django y aplicaciones Expo independientes para cliente y fabril; el storefront cliente usa catálogo paginado y ficha de producto modal.
+> **Stack:** Django 6.0.8 + DRF 3.17.1 + PostgreSQL 16 (Docker) + Expo SDK 57 + React 19.2.3 + React Native 0.86.3 + TypeScript 6.0.3
 
 ---
 
@@ -86,30 +86,23 @@ stefany_erp/
 │   ├── ventas/              # pedidos, carrito, ventas, pagos, envios
 │   ├── database/            # Erp_TiendaSoap.sql (dump BD pg_dump --schema-only)
 │   ├── media_webp/          # espejo local de imágenes R2
-│   ├── tests_api.py         # 29 tests integración API
+│   ├── tests_api.py
 │   └── manage.py
-├── frontend/                # Expo SDK 57 + React 19 + TS
-│   ├── src/
-│   │   ├── pantallas/       # 16 pantallas (10 cliente + 6 fabril)
-│   │   ├── navegacion/      # ContextoNavegacion + AppRoutes + BarraTabs
-│   │   ├── servicio/        # api.ts, auth.ts, fabril.ts, pagos.ts
-│   │   ├── contexto/        # ContextoAuth
-│   │   ├── tema/            # colores, tipografia, ThemeProvider
-│   │   ├── componentes/     # Header, Card, Button, Input, Chips
-│   │   ├── models/          # usuario.ts, paginacion.ts, producto.ts, pedido.ts, inventario.ts
-│   │   └── hooks/           # useAuth
-│   ├── assets/              # imágenes, fuentes
-│   ├── app.json             # config Expo
-│   ├── package.json
-│   └── tsconfig.json
-├── docs/                    # documentación unificada
-│   ├── TECHNICAL-DOCUMENTATION.md  # ← ESTE ARCHIVO (fuente única)
-│   ├── bitacora/            # registro cronológico mensual (NO técnico)
-│   ├── archive/             # histórico (ApuntesDocentes_Back.md, MemoriaEngram.md, etc.)
-│   └── adr/                 # ADR-0001..0003
+├── frontend-cliente/        # Expo SDK 57 + React Native + Web
+│   ├── src/features/        # auth, cart, catalog, orders, profile
+│   ├── src/navegacion/      # ContextoNavegacion + AppRoutes
+│   ├── src/App.tsx
+│   ├── metro.config.js      # @stefany/shared desde packages/shared/index.ts
+│   └── app.json, package.json, tsconfig.json
+├── frontend-fabril/         # Aplicación Expo independiente para operación fabril
+├── packages/shared/         # Tipos, API, tema y componentes compartidos
+├── docs/
+│   ├── TECHNICAL-DOCUMENTATION.md  # fuente técnica de verdad
+│   ├── BITACORA.md                  # registro cronológico por sesión
+│   └── adr/
 ├── docker-compose.yml       # PostgreSQL 16 + volumen nombrado + restart unless-stopped
 ├── .env.example             # plantilla backend
-├── .env.example.frontend    # plantilla frontend
+├── package.json             # workspaces del monorepo
 ├── .gitignore
 └── README.md                # índice + quickstart
 ```
@@ -166,99 +159,73 @@ stefany_erp/
 ### 4.1 Capas
 
 ```
-src/
-├── pantallas/         # Componentes de página (Smart Components)
-│   ├── Login.tsx
-│   ├── Register.tsx
-│   ├── Inicio.tsx          # Hero + CarouselAromas + CTA → catalogo
-│   ├── Catalogo.tsx        # Grid 2 cols: productos reales (GET /produccion/productos-terminados/catalogo/)
-│   ├── DetalleProducto.tsx # Parámetros + contador cantidad + grilla aromas (cantidad × aromas_por_unidad)
-│   ├── Carrito.tsx         # Zustand store real: +/-, 🗑, total, checkout
-│   ├── Checkout.tsx        # POST /ventas/pedidos/ + líneas carrito
-│   ├── Confirmacion.tsx    # GET pedido por numero_pedido, resumen + items + totales
-│   ├── Pago.tsx            # Declaración pago (transferencia/efectivo/tarjeta) → POST /ventas/pagos/
-│   ├── Entrega.tsx         # Tracking/envío (GET /ventas/envios/)
-│   ├── Historial.tsx       # GET /ventas/pedidos/ paginado, estado badge, total
-│   ├── Perfil.tsx
-│   ├── PantallaFabril.tsx
-│   ├── InventarioScreen.tsx
-│   ├── ComprasScreen.tsx
-│   ├── ProduccionScreen.tsx
-│   ├── VentasScreen.tsx
-│   └── UsuariosScreen.tsx
-├── navegacion/        # Router propio (sin React Navigation)
-│   ├── ContextoNavegacion.tsx  # Context + pila + hooks (navegar, reemplazar, volver)
-│   ├── AppRoutes.tsx           # Resuelve pantalla por rol (cliente/fabril)
-│   └── BarraTabs.tsx           # Tabs inferiores (Inicio, Catalogo, Carrito, Historial, Perfil)
-├── servicio/          # API Layer
-│   ├── api.ts         # Axios + interceptores (Bearer, refresh 401 single-flight, timeout 15s)
-│   ├── auth.ts        # login, register, fetchMe, logout, normalizarSesion
-│   ├── fabril.ts      # listar* para pantallas fabriles (tipado estricto)
-│   └── pagos.ts       # (pendiente) crearCheckout, consultarEstado
-├── contexto/          # Estado global React Context
-│   ├── ContextoAuth.tsx  # usuario, tipo, isAuthenticated, login/logout, fetchMe
-│   └── CarritoStore.ts   # Zustand + AsyncStorage persistente (carrito comercial)
-├── tema/              # Design Tokens
-│   ├── colores.ts     # Paleta (verde sabio #6B8E5C, crema #F5F0E1, miel #D4A843, etc.)
-│   ├── tipografia.ts  # Fuentes (Manuscrita: 'Satisfy' + System), tamaños, pesos
-│   └── ThemeProvider.tsx  # Context para consumir tokens
-├── componentes/       # UI Primitives
-│   ├── index.tsx      # Header, Card, ButtonPrimary, Input, Chips
-│   └── imagenProducto.ts # Mapa producto → require() asset local (p_100gr.png, etc.)
-├── models/            # Tipos TypeScript (contratos backend reales)
-│   ├── usuario.ts
-│   ├── paginacion.ts       # RespuestaPaginada<T> + extraerResultados()
-│   ├── producto.ts         # ProductoCatalogo, ItemCarrito, Aroma, CatalogoResponse, ProductoTerminado
-│   ├── pedido.ts           # Pedido (id_pedido, numero_pedido, id_usuario, metodo_pago, estado_pago...)
-│   └── inventario.ts       # MateriaPrima (id_insumo), StockMateriaPrima (id_stock), Compra (id_compra)...
-└── hooks/             # Re-exports
-    └── useAuth.ts
+frontend-cliente/src/
+├── features/
+│   ├── auth/          # autenticación, contexto y pantallas
+│   ├── cart/          # carrito Zustand, checkout y confirmación
+│   ├── catalog/
+│   │   ├── components/ # HeaderTienda, TarjetaProducto, ModalProducto,
+│   │   │               # secciones de aromas/testimonios y carrito flotante
+│   │   ├── context/    # ContextoModalProducto: selección de producto activo
+│   │   ├── hooks/      # useCatalogo: consulta paginada del API
+│   │   └── screens/   # HomeScreen y CatalogScreen
+│   ├── orders/        # pagos, entregas e historial
+│   └── profile/       # perfil del cliente
+├── navegacion/        # ContextoNavegacion + AppRoutes
+└── App.tsx            # proveedores de auth, navegación y modal
+
+packages/shared/       # api, tema, tipos y módulos compartidos por ambas apps
 ```
 
 ### 4.2 Flujo de datos (ej. Catálogo Comercial)
 
 ```
-Usuario abre CatalogoScreen (cliente logueado)
+HomeScreen o CatalogScreen monta useCatalogo()
     ↓
 useEffect → fetchCatalogo(page=1)
     ↓
 api.get('/produccion/productos-terminados/catalogo/?page=1')
     ↓
-Interceptador añade Authorization: Bearer <token> (si hay sesión)
+El cliente compartido envía la solicitud; GET del catálogo es público
     ↓
 Django ProductoTerminadoViewSet.catalogo (IsFabrilOrReadOnly → GET público)
     ↓
-Queryset: .select_related("peso","color").prefetch_related("aromas_permitidos__id_aroma").filter(activo=True)
+ProductoCatalogoSerializer → respuesta paginada {count, next, previous, results}
     ↓
-Serializer: ProductoCatalogoSerializer (sin precio_costo, sin stock_reservado)
+useCatalogo guarda results en estado React
     ↓
-Respuesta paginada {count, next, previous, results: ProductoCatalogo[]}
+HomeScreen muestra los primeros 5 productos del resultado; a partir de 600 px organiza cinco
+columnas en una fila. CatalogScreen presenta la lista paginada en una grilla
+responsiva de cinco columnas en escritorio.
     ↓
-setProductos(data.results)
+TarjetaProducto resuelve imagen + nombre corto + precio + badge de tipo
     ↓
-FlatList grid 2 cols: Image source={imagenProducto(item)} + nombre + chips tipo/peso + precio verde
+Tap → abrirProducto(producto) → ContextoModalProducto monta ModalProducto
     ↓
-Tap → navegar("detalleProducto", { producto: item })
+ModalProducto presenta la imagen y la información completa; permite elegir
+cantidad y aromas. Al completar la selección, agrega la línea a Zustand.
 ```
+
+Las tarjetas no muestran el aroma como detalle textual. Para jabones, el nombre
+visible usa la presentación (por ejemplo, `Jabón 100g`); en kits se conserva el
+nombre del producto. `imagenProducto()` prioriza una imagen exacta de producto,
+después busca una foto local cuyo slug de aroma aparezca en el nombre, luego
+usa el fallback por peso y finalmente el placeholder.
+
+En React Native Web las tarjetas de ancho calculado usan `flexShrink: 0`. No se
+debe usar `flex: 0` para fijarles el tamaño: React Native Web lo convierte en
+`flex: 0 1 0%`, hace que se encojan y puede dejar la imagen con ancho cero.
 
 ### 4.3 Navegación (custom, sin React Navigation)
 
-```typescript
-// ContextoNavegacion.tsx — API
-interface NavegacionContext {
-  pantalla: string;
-  parametros: Record<string, any>;
-  pila: { pantalla: string; parametros?: any }[];
-  navegar: (pantalla: string, parametros?: any) => void;
-  reemplazar: (pantalla: string, parametros?: any) => void;
-  volver: () => void;
-  reset: () => void;
-}
+`ContextoNavegacion` mantiene una pila de pantallas (`navegar`, `reemplazar`,
+`volver`). `AppRoutes` conecta `inicio` con `HomeScreen` y `catalogo` con
+`CatalogScreen`. `HeaderTienda` presenta accesos públicos a Inicio y Catálogo;
+el carrito se abre desde `BotonCarritoFlotante`. Historial y Perfil siguen
+siendo rutas internas protegidas, no opciones del menú principal.
 
-// AppRoutes.tsx — Resuelve por rol
-const routesCliente = { catalogo, detalleProducto, carrito, checkout, confirmacion, historial, perfil };
-const routesFabril = { inventario, compras, produccion, ventas, usuarios, dashboard };
-```
+El detalle comercial no es una ruta independiente: tocar una tarjeta abre
+`ModalProducto` sobre la pantalla actual. Cerrar el modal conserva esa pantalla.
 
 ---
 
@@ -1527,6 +1494,46 @@ npm run lint              # ESLint 9 flat config: 0 errors (8 warnings pre-exist
 ## 16. Changelog
 
 > Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) + [SemVer](https://semver.org/lang/es/)
+
+## [1.2.10] - 2026-12-22 — Corrección errores sintaxis HomeScreen.tsx
+
+### Corregido — Frontend Cliente (`frontend-cliente`)
+- **`features/catalog/screens/HomeScreen.tsx` línea 34**: import path `from '../features/catalog'` → `from '..'`. Desde `screens/HomeScreen.tsx`, `..` resuelve al barrel `catalog/index.ts`. La ruta anterior apuntaba a `features/features/catalog` (inexistente).
+- **`features/catalog/screens/HomeScreen.tsx` línea 66**: `<Container variant={ContainerVariants.screen}>` → `<Container>`. `Container` de `@stefany/shared` no acepta prop `variant` (válidos: `children`, `maxWidth`, `paddingHorizontal`, `paddingHorizontalTablet`, `paddingHorizontalDesktop`, `fullBleed`, `style`, `testID`).
+- **`features/catalog/screens/HomeScreen.tsx` línea 88**: `<SeccionColeccionAromas imagenes={...} imagenDestacada={...} />` → `<SeccionColeccionAromas />`. El componente no acepta props (definido como `export function SeccionColeccionAromas()` sin parámetros; es autónomo con `AROMAS` interno y `imagenSliderAroma` local).
+
+### Sin cambios
+- **`features/catalog/components/HeaderTienda.tsx`**: se intentó reemplazar el icono `MaterialCommunityIcons` por `<Image>` con `logo.png`, pero se revirtió a petición del usuario. Archivo en estado original.
+
+### Pendientes (HomeScreen.tsx)
+- `ScreenVariants.full` — verificar existencia en `@stefany/shared`
+- `useCatalogo` desestructuración — verificar nombres reales de retorno (`productos, loading, error, cargarMas, hasMore, recargar`)
+- `keyExtractor ={(item) => String(item.nombre)}` — verificar si debería ser `item.id`
+- `onEndReachedThreshold={0.5}` — prop no estándar de `FlatList`
+
+---
+
+## [1.2.9] - 2026-12-21 — Portada cliente: grilla y presentación de producto
+
+### Corregido — Frontend Cliente
+- **`features/catalog/components/TarjetaProducto.tsx`**: fijado el ancho con `flexShrink: 0`; `flex: 0` causaba que React Native Web encogiera cada tarjeta y su imagen hasta cero.
+- **`HomeScreen.tsx` y `CatalogScreen.tsx`**: confirmada la grilla de cinco tarjetas en escritorio; la portada mantiene cinco productos en una sola fila a 644 px.
+
+### Cambiado — Frontend Cliente
+- **`features/catalog/assets.ts`**: para productos con aroma en el nombre, resuelve una fotografía local por slug; conserva imágenes directas de kits, fallback por presentación y placeholder.
+- **`TarjetaProducto.tsx`**: muestra nombre de presentación para jabones (sin aroma como texto), precio y badge de tipo; la tarjeta es el acceso a la ficha.
+- **`ModalProducto.tsx`**: presenta la imagen del producto seleccionado antes de descripción, atributos y selección de aromas. El contexto global abre el modal al tocar una tarjeta.
+- **Portada**: ajustados controles de colección, testimonios, pie y botón flotante según la referencia visual.
+- **Navegación**: Inicio y Catálogo son los accesos del encabezado; carrito permanece en el botón flotante y las rutas de Historial/Perfil son internas.
+
+### Verificación
+- `npm exec --workspace frontend-cliente -- tsc --noEmit` — sin errores.
+- `npm exec --workspace frontend-cliente -- expo export --platform web --output-dir /tmp/stefany-client-doc-check` — build web correcto.
+- Verificación visual a 644 px: cinco tarjetas de 116 px, imágenes cargadas de 114 px; la ruta Catálogo usa el mismo ancho de tarjeta.
+
+### Pendientes
+- Usar fotografías finales exclusivas para cada producto cuando estén disponibles; los assets de aroma actuales son fallbacks visuales.
+- Persistir y validar `aromas_seleccionados` en el checkout/backend.
 
 ## [1.2.0] - 2026-12-19 — Frontend-cliente: Modal Producto único + catálogo (Figma Page-Principal)
 

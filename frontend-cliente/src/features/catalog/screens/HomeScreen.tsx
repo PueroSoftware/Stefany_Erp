@@ -1,86 +1,93 @@
 // src/features/catalog/screens/HomeScreen.tsx
 // =====================================================================
-// PANTALLA INICIO (Home) - Punto de entrada del flujo cliente.
-// Composición: Screen (layout base) + ScrollView + Hero + CarouselAromas + CTA navegable.
-// Principio Single Responsibility: solo orquesta la UI de bienvenida, sin lógica de negocio.
+// PANTALLA INICIO (Home) — Portada del storefront (Figma frame 12:2).
+// Portada compacta: fila de cinco productos, colección de aromas y opiniones.
+// Los productos abren el ModalProducto vía TarjetaProducto.
+// Version Deepseek chat
 // =====================================================================
 
-import React from "react";
-import { ScrollView, Text, StyleSheet, TouchableOpacity, View } from "react-native";
-import { useTema } from "@stefany/shared";
-import { CarouselAromas } from "../components/CarouselAromas";
-import { Screen, ScreenVariants } from "@stefany/shared";
-import { useNavegacion } from "../../../navegacion/ContextoNavegacion";
+import React from 'react';
+import {
+  View,
+  StyleSheet,
+  ScrollView
+} from 'react-native';
+import {
+  ScreenVariants,
+  Container,
+} from '@stefany/shared';
 
-export function HomeScreen() {
-  const { colores } = useTema();
-  const { navegar } = useNavegacion();
+import {
+  useCatalogo,
+  SeccionColeccionAromas,
+  SeccionTestimonios,
+  BotonCarritoFlotante,
+  FooterTienda,
+  GridProductos,
+} from '../'
+import { HeaderTienda } from '../components/HeaderTienda'
 
-  const irACatalogo = () => navegar("catalogo");
 
-  return (
-    <ScreenVariants.content backgroundColor="crema" statusBarStyle="dark-content">
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
+export default function HomeScreen() {
+  const {
+    productos,
+    loading,
+    error,
+    cargarMas,
+    hasMore,
+    recargar,
+  } = useCatalogo();
+
+    return (
+    <ScreenVariants.full>
+      { /* 1. Cabecera global:marca + memu (ya existe) */}
+      <HeaderTienda/>
+      <ScrollView 
         showsVerticalScrollIndicator={false}
-      >
-        {/* Hero / Brand - Sección de bienvenida */}
-        <View style={styles.hero}>
-          <Text style={[styles.tituloMarca, { color: colores.texto.oscuro }]}>
-            Jabones Artesanales
-          </Text>
-          <Text style={[styles.subtituloMarca, { color: colores.texto.atenuado }]}>
-            Hechos a mano con esencias puras — Calidad natural para tu piel
-          </Text>
-        </View>
+        contentContainerStyle={styles.scroll} >
 
-        {/* Slider de aromas con efecto flip (componente de dominio) */}
-        <CarouselAromas autoPlay={true} intervalMs={5000} showTitle={true} />
+      <Container maxWidth={9999} fullBleed={true}>
+        <View style={styles.contenido}>
+          {/* 2. Carrusel horizontal de productos */}
+          {/*    Cada TarjetaProducto ya abre el ModalProducto */}
+        <GridProductos
+          data={productos ?? []}
+          onEndReached={cargarMas}
+          hasMore={hasMore}
+          refreshing={loading}
+          onRefresh={recargar}
+        />
+        {/* 3. Sección de colecciones de aromas (3 tarjetas grandes) */}
+            <SeccionColeccionAromas />
+        {/* 4. Opiniones de clientes (titulo +3 tarjetas horinzaontales) */}
+        <SeccionTestimonios />
+      </View>    
+    </Container>
 
-        {/* CTA hacia catálogo completo - Ahora navegable (TouchableOpacity) */}
-        <TouchableOpacity style={styles.cta} onPress={irACatalogo} activeOpacity={0.8}>
-          <Text style={[styles.ctaTexto, { color: colores.texto.oscuro }]}>Ver catálogo completo</Text>
-          <Text style={[styles.ctaFlecha, { color: colores.verde.sabio }]}>→</Text>
-        </TouchableOpacity>
+    {/* 5. FAB del carrito (usa useCarritoStore + useNavegacion) */}
+        <BotonCarritoFlotante />
+
+        {/* 6. Pie de página */}
+        <FooterTienda />
       </ScrollView>
-    </ScreenVariants.content>
+    </ScreenVariants.full>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollContent: { 
-    paddingBottom: 40, 
-    alignItems: "center",
+  scroll: {
+    flexGrow: 1,
   },
-  hero: { 
-    alignItems: "center", 
-    paddingTop: 24,
-    paddingBottom: 20,
-    paddingHorizontal: 16, 
-    width: "100%",
+  contenido: {
+    flex: 1,
+    gap: 24,
+    paddingVertical: 16,
   },
-  tituloMarca: { 
-    fontSize: 32,
-    fontWeight: "700", 
-    letterSpacing: 0.5,
-    textAlign: "center",
-    lineHeight: 40,
+  listaProductos: {
+    gap: 16,
+    paddingHorizontal: 4,
   },
-  subtituloMarca: { 
-    fontSize: 15,
-    marginTop: 8, 
-    textAlign: "center", 
-    lineHeight: 22, 
-    maxWidth: "100%",
-  },
-  cta: { 
-    flexDirection: "row", 
-    alignItems: "center", 
-    gap: 8, 
-    marginTop: 24, 
-    paddingBottom: 20,
-    paddingHorizontal: 16,
-  },
-  ctaTexto: { fontSize: 16, fontWeight: "600" },
-  ctaFlecha: { fontSize: 20, fontWeight: "700" },
 });
+
+
+   

@@ -82,7 +82,7 @@ export function ProveedorAuth({ children }: { children: ReactNode }) {
    * Register: delega HTTP a apiRegister, muta estado vía aplicarSesion.
    * Backend decide rol (S-02); pantalla navega según usuario.tipo.
    */
-  const register = async (payload: { nombre: string; correo: string; password: string; telefono?: string; tipo?: "cliente" | "fabril" }): Promise<Usuario> => {
+  const register = async (payload: { nombre: string; correo: string; password: string; telefono: string }): Promise<Usuario> => {
     const data = await apiRegister(payload);
     aplicarSesion(data.usuario);
     return data.usuario;

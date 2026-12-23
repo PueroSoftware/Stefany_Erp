@@ -1,49 +1,49 @@
 // src/tema/colores.ts
 // =====================================================================
 // TOKENS DE COLOR — Fuente única de verdad para toda la app.
-// Extraídos de gemini-code-5.xml (paleta de la tienda de jabones).
+// Alineados al modelo docs/tienda_online_cat_logo.html (tema light).
 // Cada componente importa `colores` en vez de escribir hex sueltos.
 // `as const` congela los valores y da tipado literal (autocompletado).
 // =====================================================================
 
 export const colores = {
-  // ---- Fondos (informacion_general > fondo_principal) ----
+  // ---- Fondos (modelo: background / surface) ----
   fondo: {
-    blanco: '#FFFFFF', // blanco puro — fondo base de pantalla
-    crema: '#FAF8F5',  // crema muy suave — tarjetas/claras
+    blanco: '#FFFFFF', // light-background — sin cambio
+    crema: '#FBF9F6',  // light-surface — era #FAF8F5
   },
 
-  // ---- Verdes (colores_secundarios + tarjetas "verde menta") ----
+  // ---- Verdes de marca (modelo: primaryContainer / secondaryContainer) ----
   verde: {
-    sabio: '#6B8E5A', // verde sabio — acentos naturales
-    menta: '#C9E4D4', // verde menta claro — fondo de tarjetas categoría
+    sabio: '#2F3E3B', // light-primary-container — era #6B8E5A (acentos, spinner, menú)
+    menta: '#DEE4E1', // light-secondary-container — era #C9E4D4 (chips, avatares)
   },
 
-  // ---- Acentos cálidos (colores_secundarios) ----
+  // ---- Acentos (modelo: primary / secondary / tertiary) ----
   acento: {
-    miel: '#FDD750',     // amarillo miel — badges/insignias
-    citrico: '#FA9909',  // naranja cítrico — carrusel "Cítrico fresco"
-    floral: '#E8A0BF',   // rosa floral — carrusel "Flora ligera"
-    cafe: '#8A5A44',     // café vegetal — jabones/chocolate
+    miel: '#2F3E3B',    // era #FDD750 — carrito flotante = primaryContainer del modelo
+    citrico: '#192825', // era #FA9909 — texto oscuro legible sobre tinte claro
+    floral: '#5A605E',  // era #E8A0BF — light-secondary (badges, chips)
+    // cafe ELIMINADA: sin usos en todo el repo
   },
 
-  // ---- Insignia dorada vintage (marco_ilustracion de las tarjetas) ----
-  insigniaDorada: '#C9A24B',
+  // insigniaDorada y cristal ELIMINADAS: sin usos en todo el repo
 
-  // ---- Textos ----
+  // ---- Textos (modelo: onSurface / onSurfaceVariant / inverseOnSurface) ----
   texto: {
-    oscuro: '#1A1A1A', // títulos y texto principal
-    atenuado: '#555555', // subtítulos/secundario
-    claro: '#FAF8F5',  // texto sobre fondos oscuros
+    oscuro: '#1B1C1A',   // light-on-surface — era #1A1A1A
+    atenuado: '#424846', // light-on-surface-variant — era #555555
+    claro: '#F2F0ED',    // light-inverse-on-surface — era #FAF8F5
   },
 
-  // ---- Barra inferior / footer (pie_pagina > barra_inferior) ----
-  piePagina: '#1A1A1A',      // gris oscuro / negro
-  iconoPiePagina: '#6B8E5A', // logo circular verde/negro del footer
+  // ---- Footer (modelo: inverseSurface / inversePrimary) ----
+  piePagina: '#263331',      // light-inverse-surface — era #1A1A1A
+  iconoPiePagina: '#B9CAC6', // light-inverse-primary — era #6B8E5A
 
   // ---- Utilidades ----
-  borde: '#E0E0E0',                              // bordes finos de la rejilla
-  cristal: 'rgba(255,255,255,0.25)',             // glassmorphism (cristal)
+  borde: '#C2C8C5', // light-outline-variant — era #E0E0E0
+  superficieBaja: '#F5F3F0', // surface-container-low — placeholder de imágenes del modelo
+  error: '#BA1A1A',          // light-error — texto de error del modelo
 } as const;
 
 // Tipo derivado para tipar un color si hiciera falta en props.

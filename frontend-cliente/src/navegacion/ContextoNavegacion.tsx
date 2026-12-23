@@ -3,12 +3,21 @@ import React, { createContext, useContext, useState, ReactNode } from "react";
 export type NombrePantalla =
   | "login" | "register"
   | "inicio"
-  | "catalogo" | "detalleProducto" | "carrito" | "checkout" | "confirmacion" | "historial" | "perfil"
+  | "catalogo" | "carrito" | "checkout" | "confirmacion" | "historial" | "perfil"
   | "pago" | "entrega"
   | "dashboard"
   | "inventario" | "compras" | "produccion" | "ventas" | "usuarios";
 
 export type ParametrosPantalla = Record<string, unknown>;
+
+/** Pantallas que requieren sesion iniciada (caja y datos del cliente). */
+export const RUTAS_PROTEGIDAS:NombrePantalla []=[
+  "checkout","pago","entrega","historial","perfil",
+];
+
+
+
+
 
 interface EstadoNavegacion {
   pantalla: NombrePantalla;
@@ -22,7 +31,7 @@ const ContextoNavegacion = createContext<EstadoNavegacion | null>(null);
 
 export function ProveedorNavegacion({ children }: { children: ReactNode }) {
   const [pila, setPila] = useState<{ pantalla: NombrePantalla; parametros: ParametrosPantalla }[]>([
-    { pantalla: "login", parametros: {} },
+    { pantalla: "inicio", parametros: {} },
   ]);
 
   // navegar = "empujar" a la pila (detalle encima de catálogo, etc.)

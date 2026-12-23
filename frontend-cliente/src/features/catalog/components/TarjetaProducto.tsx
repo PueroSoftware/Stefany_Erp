@@ -6,7 +6,7 @@
 // =====================================================================
 
 import React from "react";
-import { View, Text, TouchableOpacity, Image, StyleSheet } from "react-native";
+import { View, Text, Image, TouchableOpacity, StyleSheet } from "react-native";
 import { colores } from "@stefany/shared";
 import type { ProductoCatalogo } from "@stefany/shared";
 import { imagenProducto } from "../assets";
@@ -14,15 +14,19 @@ import { useModalProducto } from "../context/ContextoModalProducto";
 
 type Props = {
   producto: ProductoCatalogo;
-  ancho?: number; // fijo en listas horizontales; omitido en el grid 2 columnas
+  ancho?: number;
 };
 
 export function TarjetaProducto({ producto, ancho }: Props) {
   const { abrirProducto } = useModalProducto();
+  const nombreVisible =
+    producto.tipo === "jabon" && producto.peso
+      ? `Jabón ${producto.peso.replace(/\s+/g, "")}`
+      : producto.nombre;
 
   return (
     <TouchableOpacity
-      style={[styles.card, ancho ? { width: ancho, flex: 0 } : null]}
+      style={[styles.card, ancho ? { width: ancho, flexShrink: 0 } : { flex: 1 }]}
       onPress={() => abrirProducto(producto)}
       activeOpacity={0.9}
     >
@@ -30,22 +34,19 @@ export function TarjetaProducto({ producto, ancho }: Props) {
         <Image
           source={imagenProducto(producto)}
           style={styles.foto}
-          resizeMode="contain"
+          resizeMode="cover"
         />
       </View>
       <View style={styles.info}>
-        <Text style={styles.nombre}>{producto.nombre}</Text>
+        <Text style={styles.nombre} numberOfLines={1}>{nombreVisible}</Text>
+        <Text style={styles.precio}>$ {Number(producto.precio_venta).toFixed(2)}</Text>
         <View style={styles.chips}>
           <Text style={[styles.chip, { backgroundColor: colores.verde.menta }]}>
-            {producto.tipo}
+            {producto.tipo === "kit"
+              ? `${producto.aromas_por_unidad} por kit`
+              : "Individual"}
           </Text>
-          {producto.peso ? (
-            <Text style={[styles.chip, { backgroundColor: colores.acento.floral }]}>
-              {producto.peso}
-            </Text>
-          ) : null}
         </View>
-        <Text style={styles.precio}>${Number(producto.precio_venta).toFixed(2)}</Text>
       </View>
     </TouchableOpacity>
   );
@@ -53,39 +54,38 @@ export function TarjetaProducto({ producto, ancho }: Props) {
 
 const styles = StyleSheet.create({
   card: {
-    flex: 1,
+    flexGrow: 0,
     backgroundColor: colores.fondo.blanco,
-    borderRadius: 12,
+    borderRadius: 9,
     overflow: "hidden",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: colores.borde,
   },
   fotoWrapper: {
-    aspectRatio: 1,
-    backgroundColor: colores.fondo.crema,
+    height: 86,
+    backgroundColor: "#F7F3EE",
     justifyContent: "center",
     alignItems: "center",
-    padding: 12,
+    padding: 0,
   },
   foto: { width: "100%", height: "100%" },
-  info: { padding: 12 },
+  info: { paddingHorizontal: 8, paddingVertical: 6, alignItems: "flex-start" },
   nombre: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: colores.texto.oscuro,
-    marginBottom: 6,
-  },
-  chips: { flexDirection: "row", gap: 6, marginBottom: 6 },
-  chip: {
     fontSize: 9,
-    fontWeight: "600",
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    color: colores.texto.claro,
+    fontWeight: "500",
+    color: colores.texto.oscuro,
+    marginBottom: 2,
+    width: "100%",
   },
-  precio: { fontSize: 15, fontWeight: "700", color: colores.verde.sabio },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 3 },
+  chip: {
+    fontSize: 7,
+    fontWeight: "600",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 999,
+    color: colores.texto.claro,
+    overflow: "hidden",
+  },
+  precio: { fontSize: 8, fontWeight: "500", color: colores.texto.oscuro },
 });

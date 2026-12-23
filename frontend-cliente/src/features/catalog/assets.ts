@@ -32,19 +32,6 @@ const PRODUCTO_POR_PESO: Record<string, ImageSourcePropType> = {
 
 const PRODUCTO_PLACEHOLDER = require("../../assets/product/p_100gr.png");
 
-/**
- * Obtiene la imagen para un producto del catálogo.
- * Prioridad: nombre exacto → peso/código → placeholder.
- * 
- * @param p Producto con campos `nombre` y/o `peso`
- * @returns ImageSourcePropType (require() result)
- */
-export function imagenProducto(p: { nombre?: string; peso?: string | null }): ImageSourcePropType {
-  if (p.nombre && PRODUCTO_POR_NOMBRE[p.nombre]) return PRODUCTO_POR_NOMBRE[p.nombre];
-  if (p.peso && PRODUCTO_POR_PESO[p.peso])   return PRODUCTO_POR_PESO[p.peso];
-  return PRODUCTO_PLACEHOLDER;
-}
-
 // ---- AROMAS / SLIDER (assets/sliders/) ----
 // Mapa require() por slug de aroma (clave = nombre en minúsculas con _)
 // Estructura esperada: assets/sliders/${slug}/${slug}-1.jpg
@@ -79,6 +66,27 @@ const SLIDER_IMAGES: Record<string, ImageSourcePropType> = {
   rosa:             require("../../assets/sliders/rosa/rosa-1.jpg"),
   vainilla:         require("../../assets/sliders/vainilla/vainilla-1.jpg"),
 };
+
+/**
+ * Prioriza la imagen propia del producto; si el nombre incluye un aroma,
+ * usa su fotografía antes de recurrir al fallback por presentación.
+ */
+export function imagenProducto(p: { nombre?: string; peso?: string | null }): ImageSourcePropType {
+  if (p.nombre && PRODUCTO_POR_NOMBRE[p.nombre]) return PRODUCTO_POR_NOMBRE[p.nombre];
+
+  const nombreNormalizado = (p.nombre ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  const aroma = Object.keys(SLIDER_IMAGES).find((slug) =>
+    ` ${nombreNormalizado} `.includes(` ${slug.replace(/_/g, " ")} `),
+  );
+  if (aroma) return SLIDER_IMAGES[aroma];
+  if (p.peso && PRODUCTO_POR_PESO[p.peso]) return PRODUCTO_POR_PESO[p.peso];
+  return PRODUCTO_PLACEHOLDER;
+}
 
 /** Placeholder genérico para aromas sin imagen mapeada */
 const SLIDER_PLACEHOLDER = require("../../assets/sliders/lavanda/lavanda-1.jpg");

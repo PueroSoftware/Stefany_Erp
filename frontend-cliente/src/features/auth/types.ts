@@ -15,8 +15,7 @@ export interface RegisterPayload {
   nombre: string;
   correo: string;
   password: string;
-  telefono?: string;
-  tipo?: "cliente" | "fabril"; // opcional, backend puede ignorar
+  telefono: string;
 }
 
 /** Respuesta normalizada de login/register */
