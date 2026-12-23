@@ -1495,6 +1495,30 @@ npm run lint              # ESLint 9 flat config: 0 errors (8 warnings pre-exist
 
 > Formato: [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/) + [SemVer](https://semver.org/lang/es/)
 
+## [1.2.11] - 2026-12-23 — Corrección layout web frontend-cliente (ancho estándar, una sola pantalla)
+
+### Corregido — Frontend Cliente (`frontend-cliente`)
+- **`features/navegacion/AppRoutes.tsx`**: eliminada importación y renderizado de `<HeaderTienda />` (ya no se duplica en todas las pantallas; solo vive en `HomeScreen`).
+- **`features/catalog/screens/HomeScreen.tsx`**: import `HeaderTienda` directo de `../components/HeaderTienda` (rompe require cycle `HomeScreen → index.ts → HomeScreen`); `<HeaderTienda/>` renderizado antes de `<ScrollView>`; `<Container maxWidth={9999} fullBleed={true}>` para ancho completo en web.
+- **`features/catalog/screens/CatalogScreen.tsx`**: quitado `maxWidth: 1120` del contenedor View del catálogo.
+- **`features/catalog/components/ModalProducto.tsx`**: `maxWidth: 896` → `maxWidth: 9999` en el estilo `sheet`.
+- **`features/catalog/components/SeccionTestimonios.tsx`**: `Math.min(width, 1100)` → `width` en `anchoContenedor`.
+- **`features/catalog/components/HeaderTienda.tsx`**: logo 28×28 → 48×48 px, barra height 52 → 64 px, eslogan fontSize 16 → 14 px.
+- **`features/catalog/components/FooterTienda.tsx`**: `fontSize: 7` → `14` (marca) y `12` (copyright), `paddingVertical: 10` → `24`, añadido `minHeight: 140`.
+
+### Sin cambios (intencional)
+- **`features/auth/screens/LoginScreen.tsx`** y **`RegisterScreen.tsx`**: mantienen `maxWidth: 360` (formularios estrechos por diseño).
+
+### Verificación
+- `npx tsc --noEmit` (frontend-cliente): 0 errores.
+- `npx expo start --web --clear`: bundle HTTP 200 `application/javascript`, 582 módulos.
+- Layout visual: HeaderTienda arriba, grid de productos 5 columnas debajo, carrusel aromas 3 columnas, testimonios 3 columnas, footer abajo — todo en una sola pantalla con ancho estándar web.
+
+### Pendientes
+- Error CORS `localhost:8000/api/produccion/productos-terminados/catalogo/` — requiere backend Django levantado en otra terminal.
+
+---
+
 ## [1.2.10] - 2026-12-22 — Corrección errores sintaxis HomeScreen.tsx
 
 ### Corregido — Frontend Cliente (`frontend-cliente`)

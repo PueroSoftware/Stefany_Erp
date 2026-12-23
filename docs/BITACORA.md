@@ -3052,3 +3052,41 @@ packages/shared/features/fabril/pos/
 - Hacer commit de la eliminación de `frontend/` (y revisar otras eliminaciones ya presentes en el working tree: `CarouselAromas.tsx`, `ProductDetailScreen.tsx`, `BarraTabs.tsx`).
 - Revisar por qué el grid 1x5 de productos no se visualiza en HomeScreen/CatalogScreen (reportado; sin corrección aplicada).
 - Corregir `ProductionScreen.tsx` (preexistente, bloquea `build:shared`).
+
+---
+
+### 2026-12-23 — Corrección layout web frontend-cliente (ancho estándar, una sola pantalla)
+
+#### Hecho
+- **Eliminada duplicación de HeaderTienda**: se removió de `AppRoutes.tsx` (importación y `<HeaderTienda />` en el `return`). Ahora solo se renderiza en `HomeScreen.tsx` (pantalla de inicio).
+- **Corregido require cycle**: `HomeScreen.tsx` → `index.ts` → `HomeScreen.tsx`. Se cambió la importación de `HeaderTienda` del barrel `'../'` a ruta directa `'../components/HeaderTienda'`.
+- **Ancho completo en web (una sola pantalla)**:
+  - `CatalogScreen.tsx`: quitado `maxWidth: 1120` del `<View>` contenedor del catálogo.
+  - `ModalProducto.tsx`: `maxWidth: 896` → `maxWidth: 9999` en el estilo `sheet`.
+  - `SeccionTestimonios.tsx`: `Math.min(width, 1100)` → `width` en `anchoContenedor`.
+  - `HomeScreen.tsx`: `<Container maxWidth={9999} fullBleed={true}>` (ya previo).
+- **HeaderTienda agrandado**: logo 28×28 → 48×48 px, barra height 52 → 64 px, eslogan fontSize 16 → 14 px.
+- **FooterTienda corregido**: `fontSize: 7` → `14` (marca) y `12` (copyright), `paddingVertical: 10` → `24`, añadido `minHeight: 140`.
+- **Commit e67bb8b** (417 archivos, +2305/-32198 líneas) — incluye eliminación del directorio `frontend/` legacy y migración de assets a `frontend-cliente/`.
+- **Push a GitHub y GitLab**: sincronizado ambos remotos (`git push github main && git push origin main`).
+
+#### Archivos modificados (frontend-cliente)
+| Archivo | Acción |
+|---------|--------|
+| `src/navegacion/AppRoutes.tsx` | Eliminada importación y renderizado de `<HeaderTienda />` |
+| `src/features/catalog/screens/HomeScreen.tsx` | Import `HeaderTienda` directo de `../components/HeaderTienda`; `<HeaderTienda/>` antes de `<ScrollView>`; `<Container maxWidth={9999} fullBleed={true}>` |
+| `src/features/catalog/screens/CatalogScreen.tsx` | Quitado `maxWidth: 1120` del contenedor View |
+| `src/features/catalog/components/ModalProducto.tsx` | `maxWidth: 896` → `maxWidth: 9999` |
+| `src/features/catalog/components/SeccionTestimonios.tsx` | `Math.min(width, 1100)` → `width` |
+| `src/features/catalog/components/HeaderTienda.tsx` | Logo 48×48, barra height 64, eslogan fontSize 14 |
+| `src/features/catalog/components/FooterTienda.tsx` | fontSize 14/12, paddingVertical 24, minHeight 140 |
+| `metro.config.js` | Resolución `@stefany/shared` a `dist/index.js` (ya previo) |
+
+#### Verificación
+- `npx tsc --noEmit` (frontend-cliente): 0 errores.
+- `npx expo start --web --clear`: bundle HTTP 200 `application/javascript`, 582 módulos.
+- Layout visual: HeaderTienda arriba, grid de productos 5 columnas debajo, carrusel aromas 3 columnas, testimonios 3 columnas, footer abajo — todo en una sola pantalla con ancho estándar web.
+
+#### Pendientes
+- Error CORS `localhost:8000/api/produccion/productos-terminados/catalogo/` — requiere backend Django levantado en otra terminal.
+- `LoginScreen.tsx` y `RegisterScreen.tsx` mantienen `maxWidth: 360` (formularios estrechos, intencional).
